@@ -1,0 +1,13 @@
+{
+ "version":1,
+ "profiles":{
+ "general":{"high":["Phone","Payment card","PAN"],"advice":"Review before sharing."},
+ "public":{"high":["Email","Phone","IP","PAN"],"advice":"Remove identifiers before public indexing."},
+ "github":{"high":["IP","Username"],"advice":"Check repository history and rotate exposed credentials."},
+ "ai":{"high":["Email","Name","Username"],"advice":"Replace identifiers before pasting into a chat."},
+ "social":{"high":["Phone","Email","Name"],"advice":"Crop or cover personal contact details."},
+ "resume":{"high":["Phone","PAN","Birth date"],"advice":"Keep only necessary contact information."},
+ "academic":{"high":["Name","Student ID","Email"],"advice":"Check anonymous submission rules."},
+ "business":{"high":["Employee ID","Email","Phone"],"advice":"Limit disclosure to authorized recipients."}
+ }
+}

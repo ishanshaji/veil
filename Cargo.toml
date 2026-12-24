@@ -1,0 +1,7 @@
+[workspace]
+resolver="2"
+members=["crates/*","apps/cli","apps/desktop/src-tauri"]
+default-members=["crates/veil-core","apps/cli"]
+
+[profile.dev]
+debug=0

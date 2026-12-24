@@ -1,0 +1,2 @@
+# Data lifecycle
+Files remain local. No credential validation, account, analytics or remote inference is implemented. Raw matches and paths stay in Rust memory during review. File and archive labels and deliberate image previews can expose sensitive content in the interface. External programs receive data through local temporary handles. Clear replaces session state and clears queued drops. It cannot erase OS caches, crash dumps or previously exported reports. Reports omit filenames, member labels and raw values. See [threat model](THREAT_MODEL.md).
