@@ -28,6 +28,12 @@ fn run(args: &[String]) -> Result<u8> {
                         .any(|l| l == "eng")
             });
         println!("English OCR available: {ok}");
+        println!(
+            "Gitleaks: {}",
+            gitleaks_version()?
+                .as_deref()
+                .unwrap_or("disabled (set VEIL_GITLEAKS)")
+        );
         return Ok(if ok { 0 } else { 3 });
     }
     let invalid = || {
@@ -70,11 +76,22 @@ fn run(args: &[String]) -> Result<u8> {
             return Err("No regions detected");
         }
         for hit in &f.findings {
-            println!("{} {} {:?}", hit.category, hit.masked, hit.area)
+            let location = match hit.area {
+                Some(r) => format!("x={} y={} width={} height={}", r.x, r.y, r.w, r.h),
+                None => format!("byte {}", hit.start),
+            };
+            println!(
+                "{} {} · {} · {}",
+                hit.category, hit.masked, location, hit.reason
+            );
         }
-        eprintln!(
-            "Type REDACT to cover every listed region and strip image metadata in a new copy."
-        );
+        if f.image {
+            eprintln!(
+                "Type REDACT to cover every listed region and strip image metadata in a new PNG."
+            );
+        } else {
+            eprintln!("Type REDACT to replace every listed value with [REDACTED] in a new copy.");
+        }
         let mut input = String::new();
         std::io::stdin()
             .read_line(&mut input)

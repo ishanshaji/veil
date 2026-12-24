@@ -70,6 +70,32 @@ function App() {
     count = p.ids.length + p.manual.length;
   const [map, view] = useState(false),
     [policy, profile] = useState("general");
+  const [order, sort] = useState("location");
+  const priorities = ["critical", "high", "medium", "low"];
+  const visible = (file?.findings ?? [])
+    .map((f, n) => ({ f, n }))
+    .filter(({ f }) =>
+      [f.category, f.severity, f.confidence, f.reason]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    );
+  if (order === "priority")
+    visible.sort(
+      (a, b) =>
+        priorities.indexOf(a.f.severity) - priorities.indexOf(b.f.severity),
+    );
+  if (order === "category")
+    visible.sort((a, b) => a.f.category.localeCompare(b.f.category));
+  const allSelected = visible.every(({ n }) => p.ids.includes(n));
+  function selectVisible() {
+    const ids = new Set(p.ids);
+    for (const { n } of visible) {
+      if (allSelected) ids.delete(n);
+      else ids.add(n);
+    }
+    edit({ ...p, ids: [...ids] });
+  }
   const origin = useRef<number[]>([]);
   function edit(plan: Plan) {
     save([...history.slice(0, pos + 1), plan]);
@@ -444,15 +470,35 @@ function App() {
                       ? "Masked text preview · UTF-8 byte offsets"
                       : "Detection only"}
                   </p>
-                  {file.findings.map((h, n) => (
-                    <code key={n}>
-                      #{n + 1}{" "}
-                      {h.member !== null ? "· member " + (h.member + 1) : ""} ·
-                      byte {h.start} · {h.category}{" "}
-                      {p.ids.includes(n) ? "[REDACTED]" : h.masked}
-                      <br />
-                    </code>
-                  ))}
+                  <table className="review">
+                    <thead>
+                      <tr>
+                        <th>Finding</th>
+                        <th>Priority</th>
+                        <th>Byte</th>
+                        <th>Preview</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible.map(({ f: h, n }) => (
+                        <tr key={n}>
+                          <td>
+                            #{n + 1} {h.category}
+                            {h.member !== null && (
+                              <small>Member {h.member + 1}</small>
+                            )}
+                          </td>
+                          <td className={h.severity}>{h.severity}</td>
+                          <td>{h.start}</td>
+                          <td>
+                            <code>
+                              {p.ids.includes(n) ? "[REDACTED]" : h.masked}
+                            </code>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </section>
@@ -464,26 +510,40 @@ function App() {
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
-              {file.findings.map(
-                (f, n) =>
-                  (f.category + f.severity)
-                    .toLowerCase()
-                    .includes(query.toLowerCase()) && (
-                    <label key={n}>
-                      <input
-                        type="checkbox"
-                        disabled={!file.editable}
-                        checked={p.ids.includes(n)}
-                        onChange={() => toggle(n)}
-                      />
-                      #{n + 1} {f.category} · {f.severity}
-                      <code>{f.masked}</code>
-                      <small>
-                        {f.confidence} confidence · {f.reason}
-                      </small>
-                    </label>
-                  ),
+              {file.findings.length > 1 && (
+                <>
+                  <select
+                    aria-label="Sort findings"
+                    value={order}
+                    onChange={(e) => sort(e.target.value)}
+                  >
+                    <option value="location">Location ▾</option>
+                    <option value="priority">Priority ▾</option>
+                    <option value="category">Category ▾</option>
+                  </select>
+                  {file.editable && visible.length > 0 && (
+                    <button onClick={selectVisible}>
+                      {allSelected ? "Deselect" : "Select"} filtered ·{" "}
+                      {visible.length}
+                    </button>
+                  )}
+                </>
               )}
+              {visible.map(({ f, n }) => (
+                <label key={n}>
+                  <input
+                    type="checkbox"
+                    disabled={!file.editable}
+                    checked={p.ids.includes(n)}
+                    onChange={() => toggle(n)}
+                  />
+                  #{n + 1} {f.category} · {f.severity}
+                  <code>{f.masked}</code>
+                  <small>
+                    {f.confidence} confidence · {f.reason}
+                  </small>
+                </label>
+              ))}
               {file.metadata.length > 0 && (
                 <p>Metadata removed on export · {file.metadata.join(", ")}</p>
               )}
@@ -503,7 +563,7 @@ function App() {
                 onClick={publish}
               >
                 <Download />
-                Export copy · {count || "metadata"}
+                Export copy · {count || (file.metadata.length ? "metadata" : 0)}
               </button>
             </aside>
           </fieldset>

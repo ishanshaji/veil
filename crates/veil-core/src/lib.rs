@@ -1,3 +1,6 @@
+mod gitleaks;
+mod process;
+pub use gitleaks::doctor as gitleaks_version;
 mod report;
 use base64::Engine;
 use image::{ImageDecoder, ImageFormat, ImageReader, RgbaImage};
@@ -118,7 +121,7 @@ impl Entry {
         }
         if data.starts_with(b"%PDF-") {
             let text = ocr::run("pdftotext", &["-enc", "UTF-8", "-", "-"], data, cancel)?;
-            self.findings = detect::find(&text, None, "high");
+            self.findings = detect::find(&text);
             self.status = "Partial · PDF text layer only".into();
             return Ok(());
         }
@@ -150,7 +153,10 @@ impl Entry {
             if text.contains('\0') || text.starts_with("%PDF-") || text.starts_with("PK\x03\x04") {
                 return Err("Extension mismatch");
             }
-            self.findings = detect::find(text, None, "high");
+            self.findings = detect::find(text);
+            if gitleaks::extend(text, &mut self.findings, cancel).is_err() {
+                return Err("Partial · Gitleaks scan failed");
+            }
             self.status = if self.findings.len() > 1000 {
                 "Partial · finding limit"
             } else if matches!(ext.as_str(), "json" | "csv") {

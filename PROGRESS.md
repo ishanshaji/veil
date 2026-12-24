@@ -8,7 +8,8 @@ Development snapshot 0.1.0. An unchecked item is required before calling its mil
 
 ## 2 · Detection
 - [x] Shared CLI and desktop rules, masked evidence, eight policy profiles, metadata tag presence
-- [ ] Full PII and secret coverage, Gitleaks, exclusions, checksums, custom profiles, sortable cross-file findings, metadata comparison
+- [x] Aadhaar, PAN, payment card and IBAN checks, contextual assignments, optional Gitleaks, per-file sorting and filtered selection
+- [ ] Broader regional and credential coverage, custom exclusions and profiles, cross-file findings table, metadata comparison
 
 ## 3 · Visual privacy
 - [x] Native Linux screenshot → English OCR → highlighted synthetic email → selection → verified PNG copy. Manual boxes, compare, zoom, undo and redo implemented

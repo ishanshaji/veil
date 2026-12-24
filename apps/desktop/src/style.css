@@ -227,3 +227,31 @@ nav {
 section > small {
   padding: 0 12px;
 }
+.review {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  color: var(--fg);
+  font-size: 13px;
+}
+.review th,
+.review td {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 6px;
+  overflow-wrap: anywhere;
+}
+.review th {
+  color: var(--muted);
+}
+.review .critical {
+  color: #f87171;
+}
+.review .high {
+  color: #fbbf24;
+}
+.light .review .critical {
+  color: #b91c1c;
+}
+.light .review .high {
+  color: #854d0e;
+}

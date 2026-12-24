@@ -113,7 +113,7 @@ impl Entry {
                     continue;
                 }
             };
-            let mut hits = detect::find(&text, None, "high");
+            let mut hits = detect::find(&text);
             for hit in &mut hits {
                 hit.member = Some(self.members.len())
             }

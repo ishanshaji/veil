@@ -26,7 +26,11 @@ impl Session {
         for h in self.files.iter_mut().flat_map(|f| &mut f.findings) {
             h.severity = if h.category == "Credential" {
                 "critical"
-            } else if p.high.iter().any(|c| c == h.category) {
+            } else if matches!(
+                h.category,
+                "Aadhaar" | "Payment card" | "PAN" | "Bank account" | "IBAN" | "GPS"
+            ) || p.high.iter().any(|c| c == h.category)
+            {
                 "high"
             } else {
                 "medium"
@@ -41,15 +45,7 @@ impl Session {
                 if h.confidence != "high" {
                     continue;
                 }
-                let key = match h.category {
-                    "Email" => {
-                        let (user, domain) = h.value.split_once('@').unwrap();
-                        format!("{}@{}", user, domain.to_lowercase())
-                    }
-                    "IP" => h.value.parse::<std::net::IpAddr>().unwrap().to_string(),
-                    "Credential" => h.value.clone(),
-                    _ => continue,
-                };
+                let Some(key) = h.identifier() else { continue };
                 let link = index.entry((h.category, key)).or_insert_with(|| Link {
                     category: h.category,
                     evidence: BTreeMap::new(),
@@ -85,5 +81,23 @@ impl Session {
                 .push(i)
         }
         self.groups = groups.into_values().filter(|g| g.len() > 1).collect();
+    }
+}
+
+impl Finding {
+    pub(crate) fn identifier(&self) -> Option<String> {
+        Some(match self.category {
+            "Email" => {
+                let (user, domain) = self.value.split_once('@')?;
+                format!("{}@{}", user, domain.to_lowercase())
+            }
+            "IP" => self.value.parse::<std::net::IpAddr>().ok()?.to_string(),
+            "Credential" => self.value.clone(),
+            "Aadhaar" | "Payment card" | "IBAN" => {
+                self.value.replace([' ', '-'], "").to_ascii_uppercase()
+            }
+            "PAN" => self.value.to_ascii_uppercase(),
+            _ => return None,
+        })
     }
 }

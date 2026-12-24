@@ -67,13 +67,7 @@ impl Entry {
             return Err("Metadata still detected");
         }
         let remaining = ocr::scan(&check, &AtomicBool::new(false))?;
-        if ids.iter().any(|&i| {
-            remaining
-                .iter()
-                .any(|f| f.value.eq_ignore_ascii_case(&self.findings[i].value))
-        }) {
-            return Err("Selected value still detected. Review repeated occurrences.");
-        }
+        self.verify_absence(ids, &remaining)?;
         self.current()?;
         let copy = format!(
             "veil-{}.png",
@@ -94,6 +88,27 @@ impl Entry {
 }
 
 impl Entry {
+    fn verify_absence(&self, ids: &[usize], remaining: &[Finding]) -> Result<()> {
+        let selected: std::collections::HashSet<_> = ids
+            .iter()
+            .map(|&i| {
+                let hit = &self.findings[i];
+                (
+                    hit.category,
+                    hit.identifier().unwrap_or_else(|| hit.value.to_lowercase()),
+                )
+            })
+            .collect();
+        if remaining.iter().any(|hit| {
+            selected.contains(&(
+                hit.category,
+                hit.identifier().unwrap_or_else(|| hit.value.to_lowercase()),
+            ))
+        }) {
+            return Err("Selected value still detected. Review repeated occurrences.");
+        }
+        Ok(())
+    }
     fn export_text(&self, ids: &[usize], dir: &Path) -> Result<Receipt> {
         let mut out = String::from_utf8(self.current()?).map_err(|_| "Encoding error")?;
         let mut spans = Vec::new();
@@ -105,10 +120,17 @@ impl Entry {
             return Err("Select findings");
         }
         spans.sort_by_key(|s| s.start);
-        if spans.windows(2).any(|pair| pair[0].end > pair[1].start) {
-            return Err("Overlapping findings. Select the outer value only.");
+        // An assignment may contain another finding, e.g. an email.
+        // Merge only intersecting selected ranges so byte offsets stay valid.
+        let mut merged: Vec<std::ops::Range<usize>> = Vec::new();
+        for span in spans {
+            if let Some(previous) = merged.last_mut().filter(|p| p.end > span.start) {
+                previous.end = previous.end.max(span.end);
+            } else {
+                merged.push(span)
+            }
         }
-        for span in spans.into_iter().rev() {
+        for span in merged.into_iter().rev() {
             out.replace_range(span, "[REDACTED]")
         }
         let mut temp = tempfile::Builder::new()
@@ -138,7 +160,10 @@ impl Entry {
             _ => "txt",
         };
         structure(ext, &self.current()?, check.as_bytes())?;
-        let remaining = detect::find(&check, None, "high").len();
+        let mut rescan = detect::find(&check);
+        gitleaks::extend(&check, &mut rescan, &AtomicBool::new(false))?;
+        self.verify_absence(ids, &rescan)?;
+        let remaining = rescan.len();
         self.current()?;
         let copy = format!(
             "veil-{}.{ext}",
