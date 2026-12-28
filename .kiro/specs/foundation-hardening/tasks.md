@@ -72,13 +72,13 @@ The plan implements milestone 1 in dependency order. Typed errors come first bec
 - [x] 3. Checkpoint - Ensure all tests pass
   - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace --locked`. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Streaming text scanning (stream.rs)
-  - [~] 4.1 Bound every detection rule
+- [x] 4. Streaming text scanning (stream.rs)
+  - [x] 4.1 Bound every detection rule
     - Add explicit repetition bounds to every rule in `detect.rs` as listed in the design (email `{1,64}`/`{1,253}`, `\s{0,16}`, assignment values `{1,4096}`, private key body `[\s\S]{0,16384}?`, IDs `{3,128}`, database URL parts `{1,2048}`)
     - Add the `rule_bounds` test: parse each pattern with `regex_syntax::Parser` and assert `maximum_len()` is `Some(n)` with `n <= MAX_MATCH`
     - _Requirements: 2.3_
 
-  - [~] 4.2 Implement `TextScanner` in `crates/veil-core/src/stream.rs`
+  - [x] 4.2 Implement `TextScanner` in `crates/veil-core/src/stream.rs`
     - Define `CHUNK` (1 MiB), `MAX_MATCH` (32 KiB) and `CONTEXT` (64)
     - Implement `push` with UTF-8 carry of up to 3 incomplete bytes, `NotUtf8` for invalid sequences and `ExtensionMismatch` for NUL, `%PDF-` or `PK\x03\x04`
     - Implement known-end handling for trailing whitespace, per-rule resume offsets, the finality rule `s + max_match + 4 <= known_end`, and buffer trimming to `min(resume) - CONTEXT`
@@ -86,34 +86,34 @@ The plan implements milestone 1 in dependency order. Typed errors come first bec
     - Make `detect::find` a single `push` plus `finish`, so OCR lines, PDF text and archive members share the same code
     - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6_
 
-  - [~] 4.3 Stream hashing and text inspection
+  - [x] 4.3 Stream hashing and text inspection
     - Add `open_checked(path, limits)` and the 8-byte peek in `lib.rs`; route ZIP, PDF and images to full reads with the `max_file_size + 1` guard
     - Stream text files in chunks of at most `CHUNK` through `TextScanner`, the SHA-256 hasher and the optional Gitleaks temp copy; stream-hash unsupported files
     - Change `process::run` to take `&mut dyn Read`; change `gitleaks::extend` to use a `LineIndex` and a segment reader; Gitleaks findings go into the same collector
     - Discard partial findings when a read fails mid-file and record the error; a hash mismatch on segment re-read gives `source_changed`
     - _Requirements: 2.1, 2.2, 2.7_
 
-  - [~] 4.4 Write property test for streamed hashing
+  - [x] 4.4 Write property test for streamed hashing
     - **Property 3: Streamed hashing equals whole-file hashing**
     - Random bytes and chunk sizes from 1 to `CHUNK`
     - _Requirements: 2.1_
 
-  - [~] 4.5 Write property test for chunked detection
+  - [x] 4.5 Write property test for chunked detection
     - **Property 4: Chunked detection equals whole-text detection**
     - Use `arb_text` and `arb_bytes_with_splits` generators; run against production rules with texts of 40–200 KiB (32 cases) and against a 64-byte-bounded test rule set with `max_match = 64` (at least 100 cases)
     - _Requirements: 2.2, 2.3, 2.5, 2.6_
 
-  - [~] 4.6 Write property test for finding offsets
+  - [x] 4.6 Write property test for finding offsets
     - **Property 5: Finding offsets locate their values**
     - Assert `text[start..start + value.len()] == value` for every finding
     - _Requirements: 2.4_
 
-  - [~] 4.7 Write edge test for oversized images
+  - [x] 4.7 Write edge test for oversized images
     - An image larger than `max_file_size` is rejected with `FileTooLarge` before decoding
     - _Requirements: 2.7_
 
-- [ ] 5. Incremental rescans (scan.rs)
-  - [~] 5.1 Implement the shared walk loop and `Session::rescan` in `crates/veil-core/src/scan.rs`
+- [x] 5. Incremental rescans (scan.rs)
+  - [x] 5.1 Implement the shared walk loop and `Session::rescan` in `crates/veil-core/src/scan.rs`
     - Add `Fingerprint`, `ScanConfig`, `GitleaksId` and `RescanSummary`
     - Replace `Entry.hash` with `#[serde(skip)] fingerprint`; add `#[serde(skip)]` `roots`, `config` and `policy` to `Session`
     - Implement `walk(roots, config, previous, ...)` keeping walk order, limits, cancellation and progress; reuse an entry only when config, size, mtime and hash match; count reused, reinspected, added and removed
@@ -121,27 +121,27 @@ The plan implements milestone 1 in dependency order. Typed errors come first bec
     - Build `GitleaksId` from `VEIL_GITLEAKS` and the executable's metadata
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.10_
 
-  - [~] 5.2 Write property test for rescan equivalence
+  - [x] 5.2 Write property test for rescan equivalence
     - **Property 6: Incremental rescan equals a full scan**
     - Use `arb_fs_ops` (modify, modify with size and mtime restored, delete, add, duplicate) in a `tempfile::tempdir` with text files only; compare serialized sessions and check summary counts
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-  - [~] 5.3 Write property test for reuse of unchanged files
+  - [x] 5.3 Write property test for reuse of unchanged files
     - **Property 7: Unchanged files are not re-inspected**
     - Add a test-only inspection counter; assert zero `Entry::inspect` calls and `reinspected == added == removed == 0`
     - _Requirements: 3.2_
 
-  - [~] 5.4 Write example tests for config changes and fingerprint privacy
+  - [x] 5.4 Write example tests for config changes and fingerprint privacy
     - Changing limits or `VEIL_GITLEAKS` between scan and rescan re-inspects every file
     - No `fingerprint` key appears in the serialized `Session`
     - _Requirements: 3.8, 3.10_
 
-  - [~] 5.5 Write property test for error privacy
+  - [x] 5.5 Write property test for error privacy
     - **Property 9: Errors never contain paths or contents**
     - Generate files whose names and contents include a random marker; scan with random limits so limit, encoding and unsupported errors occur; assert no `outcome`, error `message` or `stopped` value contains the marker or the temp folder path
     - _Requirements: 4.5_
 
-- [~] 6. Checkpoint - Ensure all tests pass
+- [x] 6. Checkpoint - Ensure all tests pass
   - Run the full Rust suite (`cargo fmt --check`, clippy with `-D warnings`, `cargo test --workspace --locked`). Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Desktop preferences and commands

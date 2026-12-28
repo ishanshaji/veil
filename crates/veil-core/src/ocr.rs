@@ -1,12 +1,17 @@
 use super::*;
-pub fn run(program: &str, args: &[&str], data: &[u8], cancel: &AtomicBool) -> Result<String> {
+pub fn run(
+    program: &str,
+    args: &[&str],
+    data: &mut dyn Read,
+    cancel: &AtomicBool,
+) -> Result<String> {
     crate::process::run(std::process::Command::new(program).args(args), data, cancel)
 }
 pub fn scan(img: &RgbaImage, limits: &ScanLimits, cancel: &AtomicBool) -> Result<Vec<Finding>> {
     let text = run(
         "tesseract",
         &["stdin", "stdout", "-l", "eng", "--psm", "6", "tsv"],
-        &png(img)?,
+        &mut png(img)?.as_slice(),
         cancel,
     )?;
     if !text.starts_with("level\t") {

@@ -168,7 +168,7 @@ impl Entry {
         };
         structure(ext, &self.current()?, check.as_bytes())?;
         let mut rescan = detect::find(&check, &self.limits);
-        gitleaks::extend(&check, &mut rescan, &self.limits, &AtomicBool::new(false))?;
+        gitleaks::extend_text(&check, &mut rescan, &self.limits, &AtomicBool::new(false))?;
         self.verify_absence(ids, &rescan)?;
         let remaining = rescan.len();
         self.current()?;

@@ -39,6 +39,7 @@ const FORMER: &[(Error, &str)] = &[
     (Error::LocalFilesOnly, "Local files only"),
     (Error::LocalFoldersOnly, "Local folders only"),
     (Error::ConfirmationFailed, "Confirmation failed"),
+    (Error::NothingToRescan, "Nothing to rescan"),
     // Limit
     (
         Error::ArchiveEntryOrFindingLimit,

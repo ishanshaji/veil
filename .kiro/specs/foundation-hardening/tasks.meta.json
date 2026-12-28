@@ -11,6 +11,26 @@
     "2.4 Write property test for exceeded limits": {
       "status": "passed",
       "lastRunTimestamp": 1798456071152
+    },
+    "4.4 Write property test for streamed hashing": {
+      "status": "passed",
+      "lastRunTimestamp": 1798457583873
+    },
+    "4.5 Write property test for chunked detection": {
+      "status": "passed",
+      "lastRunTimestamp": 1798457649695
+    },
+    "4.6 Write property test for finding offsets": {
+      "status": "passed",
+      "lastRunTimestamp": 1798457891478
+    },
+    "5.2 Write property test for rescan equivalence": {
+      "status": "passed",
+      "lastRunTimestamp": 1798458461713
+    },
+    "5.3 Write property test for reuse of unchanged files": {
+      "status": "passed",
+      "lastRunTimestamp": 1798458564690
     }
   },
   "executionHistory": {
@@ -206,6 +226,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924532
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456223743
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456548667
       }
     ],
     "4.2 Implement `TextScanner` in `crates/veil-core/src/stream.rs`": [
@@ -213,6 +243,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924546
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456562727
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456999226
       }
     ],
     "4.3 Stream hashing and text inspection": [
@@ -220,6 +260,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924557
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457012883
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457519080
       }
     ],
     "4.4 Write property test for streamed hashing": [
@@ -227,6 +277,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924571
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457529274
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457665002
       }
     ],
     "4.5 Write property test for chunked detection": [
@@ -234,6 +294,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924585
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457540709
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457666044
       }
     ],
     "4.6 Write property test for finding offsets": [
@@ -241,6 +311,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924598
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457676092
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457903144
       }
     ],
     "4.7 Write edge test for oversized images": [
@@ -248,6 +328,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924608
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457546490
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457666753
       }
     ],
     "5.1 Implement the shared walk loop and `Session::rescan` in `crates/veil-core/src/scan.rs`": [
@@ -255,6 +345,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924621
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457918039
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458341917
       }
     ],
     "5.2 Write property test for rescan equivalence": [
@@ -262,6 +362,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924634
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458355828
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458481639
       }
     ],
     "5.3 Write property test for reuse of unchanged files": [
@@ -269,6 +379,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924647
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458491817
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458576421
       }
     ],
     "5.4 Write example tests for config changes and fingerprint privacy": [
@@ -276,6 +396,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924659
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458363877
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458482144
       }
     ],
     "5.5 Write property test for error privacy": [
@@ -283,6 +413,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924671
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458373032
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458482792
       }
     ],
     "6. Checkpoint - Ensure all tests pass": [
@@ -290,6 +430,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924685
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458587180
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460552816
       }
     ],
     "7.1 Add `apps/desktop/src-tauri/src/prefs.rs`": [
@@ -388,6 +538,20 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798456095107
+      }
+    ],
+    "4. Streaming text scanning (stream.rs)": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798457903159
+      }
+    ],
+    "5. Incremental rescans (scan.rs)": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798458576438
       }
     ]
   }

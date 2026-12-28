@@ -23,6 +23,7 @@ impl Session {
     pub fn prioritize(&mut self, id: &str) -> Result<()> {
         let p = policies().remove(id).ok_or(Error::UnknownPolicy)?;
         self.advice = p.advice;
+        self.policy = id.to_string();
         for h in self.files.iter_mut().flat_map(|f| &mut f.findings) {
             h.severity = if h.category == "Credential" {
                 "critical"

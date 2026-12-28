@@ -5,10 +5,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn run(command: &mut Command, data: &[u8], cancel: &AtomicBool) -> Result<String> {
+/// Runs `command` with `data` copied to a temporary file used as stdin.
+pub fn run(command: &mut Command, data: &mut dyn Read, cancel: &AtomicBool) -> Result<String> {
     let mut input = tempfile::tempfile().map_err(|_| Error::TempUnavailable)?;
-    input
-        .write_all(data)
+    std::io::copy(data, &mut input)
+        .and_then(|_| input.flush())
         .and_then(|_| input.rewind())
         .map_err(|_| Error::TempWriteFailed)?;
     let mut output = tempfile::tempfile().map_err(|_| Error::TempUnavailable)?;
@@ -57,7 +58,7 @@ mod tests {
         let mut command = Command::new(std::env::current_exe().unwrap());
         command.arg("--list");
         assert_eq!(
-            run(&mut command, b"", &AtomicBool::new(true)),
+            run(&mut command, &mut std::io::empty(), &AtomicBool::new(true)),
             Err(Error::Cancelled)
         );
     }

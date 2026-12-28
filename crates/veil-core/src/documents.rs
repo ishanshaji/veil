@@ -20,7 +20,7 @@ pub fn metadata(bytes: &[u8], stop: &AtomicBool) -> Result<Vec<String>> {
             "-Copyright",
             "-",
         ],
-        bytes,
+        &mut &bytes[..],
         stop,
     )?;
     let data: serde_json::Value =

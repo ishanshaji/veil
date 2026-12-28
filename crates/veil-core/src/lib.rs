@@ -7,7 +7,8 @@ use image::{ImageDecoder, ImageFormat, ImageReader, RgbaImage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    io::{Cursor, Read},
+    fs::File,
+    io::{Cursor, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -22,6 +23,16 @@ mod error;
 pub use error::{Class, Error, Partial, Result, Status};
 mod limits;
 pub use limits::ScanLimits;
+mod scan;
+mod stream;
+#[doc(hidden)]
+pub use detect::{rules, Rule};
+pub use scan::RescanSummary;
+#[doc(hidden)]
+pub use scan::INSPECTIONS;
+use scan::{Fingerprint, ScanConfig};
+#[doc(hidden)]
+pub use stream::{Findings, TextScanner, CHUNK, MAX_MATCH};
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub x: u32,
@@ -42,6 +53,13 @@ pub struct Finding {
     #[serde(skip)]
     value: String,
 }
+impl Finding {
+    /// The detected text. Never serialized. Exposed for tests.
+    #[doc(hidden)]
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+}
 #[derive(Serialize, Default)]
 pub struct Entry {
     pub name: String,
@@ -56,29 +74,93 @@ pub struct Entry {
     pub editable: bool,
     #[serde(skip)]
     path: PathBuf,
+    /// Size, modification time and SHA-256 of the scanned bytes. Kept in
+    /// memory only; `None` when the file could not be read.
     #[serde(skip)]
-    hash: [u8; 32],
+    fingerprint: Option<Fingerprint>,
     /// Limits of the scan that produced this entry, reused by preview and export.
     #[serde(skip)]
     limits: ScanLimits,
 }
-fn read(path: &Path, limits: &ScanLimits) -> Result<Vec<u8>> {
-    let max = limits.max_file_size;
+/// Opens a regular file after the type and `max_file_size` checks.
+fn open_checked(path: &Path, limits: &ScanLimits) -> Result<File> {
     let meta = path.symlink_metadata().map_err(|_| Error::Unavailable)?;
     if !meta.is_file() {
         return Err(Error::SkippedSpecialFile);
     }
-    if meta.len() > max {
-        return Err(Error::FileTooLarge { limit: max });
+    if meta.len() > limits.max_file_size {
+        return Err(Error::FileTooLarge {
+            limit: limits.max_file_size,
+        });
     }
+    File::open(path).map_err(|_| Error::ReadFailed)
+}
+fn read(path: &Path, limits: &ScanLimits) -> Result<Vec<u8>> {
+    let max = limits.max_file_size;
     let mut data = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|f| f.take(max + 1).read_to_end(&mut data))
+    open_checked(path, limits)?
+        .take(max + 1)
+        .read_to_end(&mut data)
         .map_err(|_| Error::ReadFailed)?;
     if data.len() as u64 > max {
         return Err(Error::FileTooLarge { limit: max });
     }
     Ok(data)
+}
+/// Appends the next chunk of at most `chunk` bytes from `reader` to `buf`.
+/// Returns the number of bytes read; 0 at the end of input.
+fn next_chunk(reader: &mut dyn Read, buf: &mut Vec<u8>, chunk: usize) -> Result<usize> {
+    (&mut *reader)
+        .take(chunk.max(1) as u64)
+        .read_to_end(buf)
+        .map_err(|_| Error::ReadFailed)
+}
+/// Feeds `reader` to `hasher` in chunks of at most `chunk` bytes.
+/// Returns the number of bytes read.
+fn hash_into(hasher: &mut Sha256, reader: &mut dyn Read, chunk: usize) -> Result<u64> {
+    let mut buf = Vec::with_capacity(chunk.clamp(1, CHUNK));
+    let mut total = 0;
+    loop {
+        buf.clear();
+        let n = next_chunk(reader, &mut buf, chunk)?;
+        if n == 0 {
+            return Ok(total);
+        }
+        hasher.update(&buf);
+        total += n as u64;
+    }
+}
+/// SHA-256 of `reader`, read in chunks of at most `chunk` bytes. Exposed for tests.
+#[doc(hidden)]
+pub fn hash_reader(reader: &mut dyn Read, chunk: usize) -> Result<[u8; 32]> {
+    let mut hasher = Sha256::new();
+    hash_into(&mut hasher, reader, chunk)?;
+    Ok(hasher.finalize().into())
+}
+/// Files scanned as plain text, by name or extension.
+fn is_text(name: &str, ext: &str) -> bool {
+    name == ".env"
+        || matches!(
+            ext,
+            "env"
+                | "txt"
+                | "md"
+                | "csv"
+                | "json"
+                | "py"
+                | "js"
+                | "ts"
+                | "tsx"
+                | "rs"
+                | "java"
+                | "cpp"
+                | "c"
+                | "go"
+                | "toml"
+                | "yaml"
+                | "yml"
+                | "sh"
+        )
 }
 fn decode(data: &[u8], limits: &ScanLimits) -> Result<RgbaImage> {
     let mut d = ImageReader::new(Cursor::new(data))
@@ -106,7 +188,7 @@ fn png(img: &RgbaImage) -> Result<Vec<u8>> {
 impl Entry {
     fn current(&self) -> Result<Vec<u8>> {
         let bytes = read(&self.path, &self.limits)?;
-        if <[u8; 32]>::from(Sha256::digest(&bytes)) != self.hash {
+        if self.fingerprint.map(|f| f.hash) != Some(Sha256::digest(&bytes).into()) {
             return Err(Error::SourceChanged);
         }
         Ok(bytes)
@@ -118,66 +200,188 @@ impl Entry {
         Ok(base64::engine::general_purpose::STANDARD
             .encode(png(&decode(&self.current()?, &self.limits)?)?))
     }
-    fn inspect(&mut self, data: &[u8], cancel: &AtomicBool) -> Result<()> {
-        let limits = self.limits;
-        let ext = self
-            .path
+    /// Reads `file`, the opened `self.path`, and inspects it. Text files are
+    /// streamed in chunks of at most `CHUNK` bytes through the scanner, the
+    /// hasher and, when Gitleaks is configured, a temporary copy used as its
+    /// stdin. ZIP, PDF and image files are read in full. On success `size`
+    /// and `hash` are set and inspection problems are recorded in `status`.
+    /// A read failure returns the error and leaves `size` and `hash` unset.
+    fn load(&mut self, file: &File, cancel: &AtomicBool) -> Result<()> {
+        let max = self.limits.max_file_size;
+        let mut reader = file.take(max + 1);
+        let mut first = Vec::new();
+        next_chunk(&mut reader, &mut first, CHUNK)?;
+        let ext = self.ext();
+        if first.starts_with(b"PK\x03\x04")
+            || first.starts_with(b"%PDF-")
+            || image::guess_format(&first).is_ok()
+        {
+            let mut data = first;
+            reader
+                .read_to_end(&mut data)
+                .map_err(|_| Error::ReadFailed)?;
+            if data.len() as u64 > max {
+                return Err(Error::FileTooLarge { limit: max });
+            }
+            self.size = data.len() as u64;
+            self.set_hash(Sha256::digest(&data).into());
+            if let Err(e) = self.inspect(&data, &ext, cancel) {
+                self.status = Status::Failed(e)
+            }
+            return Ok(());
+        }
+        if is_text(&self.name, &ext) {
+            return self.stream_text(first, &mut reader, file, &ext, cancel);
+        }
+        let mut hasher = Sha256::new();
+        hasher.update(&first);
+        let size = first.len() as u64 + hash_into(&mut hasher, &mut reader, CHUNK)?;
+        if size > max {
+            return Err(Error::FileTooLarge { limit: max });
+        }
+        self.size = size;
+        self.set_hash(hasher.finalize().into());
+        self.status = Status::Failed(Error::Unsupported);
+        Ok(())
+    }
+    /// Records the hash of the scanned bytes with the current `size`. The
+    /// walk loop fills in the modification time.
+    fn set_hash(&mut self, hash: [u8; 32]) {
+        self.fingerprint = Some(Fingerprint {
+            size: self.size,
+            modified: None,
+            hash,
+        });
+    }
+    fn ext(&self) -> String {
+        self.path
             .extension()
             .unwrap_or_default()
             .to_string_lossy()
-            .to_ascii_lowercase();
+            .to_ascii_lowercase()
+    }
+    fn stream_text(
+        &mut self,
+        first: Vec<u8>,
+        reader: &mut dyn Read,
+        file: &File,
+        ext: &str,
+        cancel: &AtomicBool,
+    ) -> Result<()> {
+        let limits = self.limits;
+        let gitleaks = gitleaks::command();
+        // The copy Gitleaks reads, so it sees exactly the scanned bytes.
+        let mut copy = match gitleaks {
+            Ok(Some(_)) => Some(tempfile::tempfile().map_err(|_| Error::TempUnavailable)),
+            _ => None,
+        };
+        let mut lines = gitleaks::LineIndex::new();
+        let mut scanner = Some(TextScanner::new(
+            detect::rules(),
+            MAX_MATCH,
+            limits.max_findings,
+        ));
+        let mut failure = None;
+        let mut hasher = Sha256::new();
+        let mut size = 0u64;
+        let mut chunk = first;
+        loop {
+            hasher.update(&chunk);
+            size += chunk.len() as u64;
+            if let Some(s) = &mut scanner {
+                if let Err(e) = s.push(&chunk) {
+                    // Keep reading for the size and hash only.
+                    failure = Some(e);
+                    scanner = None;
+                    copy = None;
+                }
+            }
+            if let Some(Ok(f)) = &mut copy {
+                if f.write_all(&chunk).is_err() {
+                    copy = Some(Err(Error::TempWriteFailed));
+                }
+                lines.push(&chunk);
+            }
+            chunk.clear();
+            if next_chunk(reader, &mut chunk, CHUNK)? == 0 {
+                break;
+            }
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Error::Cancelled);
+            }
+        }
+        if size > limits.max_file_size {
+            return Err(Error::FileTooLarge {
+                limit: limits.max_file_size,
+            });
+        }
+        self.size = size;
+        self.set_hash(hasher.finalize().into());
+        let found = match failure.map_or_else(|| scanner.unwrap().finish(), Err) {
+            Ok(found) => found,
+            Err(e) => {
+                self.status = Status::Failed(e);
+                return Ok(());
+            }
+        };
+        self.findings = found.list;
+        let extended = match gitleaks {
+            Ok(None) => Ok(()),
+            Err(e) => Err(e),
+            Ok(Some(cmd)) => copy.unwrap().and_then(|copy| {
+                let read_back = |r: std::ops::Range<usize>| segment(file, &copy, r);
+                (&copy).rewind().map_err(|_| Error::TempWriteFailed)?;
+                gitleaks::extend(
+                    cmd,
+                    &mut &copy,
+                    &lines,
+                    &read_back,
+                    &mut self.findings,
+                    &limits,
+                    cancel,
+                )
+            }),
+        };
+        match extended {
+            Ok(()) => {}
+            Err(Error::SourceChanged) => {
+                self.findings.clear();
+                self.status = Status::Failed(Error::SourceChanged);
+                return Ok(());
+            }
+            Err(_) => {
+                self.status = Status::Failed(Error::GitleaksScanFailed);
+                return Ok(());
+            }
+        }
+        let max = limits.max_findings;
+        self.status = if self.findings.len() > max {
+            Status::Partial(Partial::FindingLimit { limit: max })
+        } else if matches!(ext, "json" | "csv") {
+            Status::Partial(Partial::RawText)
+        } else {
+            Status::Inspected
+        };
+        self.editable = self.findings.len() <= max;
+        Ok(())
+    }
+    /// Inspects a fully read ZIP, PDF or image file.
+    fn inspect(&mut self, data: &[u8], ext: &str, cancel: &AtomicBool) -> Result<()> {
+        let limits = self.limits;
         if data.starts_with(b"PK\x03\x04") {
             self.archive(data, 1, &mut documents::Budget::default(), cancel)?;
             self.status = Status::Partial(Partial::Archive);
             return Ok(());
         }
         if data.starts_with(b"%PDF-") {
-            let text = ocr::run("pdftotext", &["-enc", "UTF-8", "-", "-"], data, cancel)?;
+            let text = ocr::run(
+                "pdftotext",
+                &["-enc", "UTF-8", "-", "-"],
+                &mut &data[..],
+                cancel,
+            )?;
             self.findings = detect::find(&text, &limits);
             self.status = Status::Partial(Partial::PdfTextLayer);
-            return Ok(());
-        }
-        if image::guess_format(data).is_err()
-            && (self.name == ".env"
-                || matches!(
-                    ext.as_str(),
-                    "env"
-                        | "txt"
-                        | "md"
-                        | "csv"
-                        | "json"
-                        | "py"
-                        | "js"
-                        | "ts"
-                        | "tsx"
-                        | "rs"
-                        | "java"
-                        | "cpp"
-                        | "c"
-                        | "go"
-                        | "toml"
-                        | "yaml"
-                        | "yml"
-                        | "sh"
-                ))
-        {
-            let text = std::str::from_utf8(data).map_err(|_| Error::NotUtf8)?;
-            if text.contains('\0') || text.starts_with("%PDF-") || text.starts_with("PK\x03\x04") {
-                return Err(Error::ExtensionMismatch);
-            }
-            self.findings = detect::find(text, &limits);
-            if gitleaks::extend(text, &mut self.findings, &limits, cancel).is_err() {
-                return Err(Error::GitleaksScanFailed);
-            }
-            let max = limits.max_findings;
-            self.status = if self.findings.len() > max {
-                Status::Partial(Partial::FindingLimit { limit: max })
-            } else if matches!(ext.as_str(), "json" | "csv") {
-                Status::Partial(Partial::RawText)
-            } else {
-                Status::Inspected
-            };
-            self.editable = self.findings.len() <= max;
             return Ok(());
         }
         let format = image::guess_format(data).map_err(|_| Error::Unsupported)?;
@@ -194,7 +398,7 @@ impl Entry {
         let available = tags.is_ok();
         self.metadata = tags.unwrap_or_default();
         self.findings = ocr::scan(&img, &limits, cancel)?;
-        self.status = Status::Partial(if !format.extensions_str().contains(&ext.as_str()) {
+        self.status = Status::Partial(if !format.extensions_str().contains(&ext) {
             Partial::ExtensionMismatch
         } else if available {
             Partial::OcrMetadata
@@ -203,6 +407,21 @@ impl Entry {
         });
         Ok(())
     }
+}
+/// Reads `range` back from the source file for Gitleaks result mapping. The
+/// bytes must equal the scanned copy, otherwise the file changed.
+fn segment(source: &File, copy: &File, range: std::ops::Range<usize>) -> Result<String> {
+    let at = |mut f: &File| -> Option<Vec<u8>> {
+        f.seek(SeekFrom::Start(range.start as u64)).ok()?;
+        let mut buf = vec![0; range.len()];
+        f.read_exact(&mut buf).ok()?;
+        Some(buf)
+    };
+    let scanned = at(copy).ok_or(Error::ReadFailed)?;
+    if at(source).as_ref() != Some(&scanned) {
+        return Err(Error::SourceChanged);
+    }
+    String::from_utf8(scanned).map_err(|_| Error::SourceChanged)
 }
 #[derive(Default, Serialize)]
 pub struct Session {
@@ -215,6 +434,15 @@ pub struct Session {
     /// Limits the session was scanned with. Kept in memory only.
     #[serde(skip)]
     pub limits: ScanLimits,
+    /// Scanned roots, for rescans. Kept in memory only.
+    #[serde(skip)]
+    roots: Vec<PathBuf>,
+    /// Limits and Gitleaks identity of the scan. Kept in memory only.
+    #[serde(skip)]
+    config: Option<ScanConfig>,
+    /// Policy profile last applied by `prioritize`. Kept in memory only.
+    #[serde(skip)]
+    policy: String,
 }
 impl Session {
     pub fn anonymous(&self) -> Result<serde_json::Value> {
@@ -229,80 +457,6 @@ impl Session {
             f["name"] = format!("File {}", n + 1).into()
         }
         Ok(value)
-    }
-    /// Scans `paths` with `limits`. Invalid limits are rejected before any file is read.
-    pub fn scan(
-        paths: Vec<PathBuf>,
-        limits: ScanLimits,
-        cancel: &AtomicBool,
-        progress: impl Fn(usize),
-    ) -> Result<Self> {
-        limits.validate()?;
-        let mut s = Self {
-            limits,
-            ..Self::default()
-        };
-        let mut seen = std::collections::HashMap::new();
-        let mut total = 0;
-        for item in paths
-            .into_iter()
-            .flat_map(|p| walkdir::WalkDir::new(p).follow_root_links(false))
-        {
-            if cancel.load(Ordering::Relaxed) {
-                s.stopped = Some(Error::Cancelled);
-                break;
-            }
-            let id = s.files.len();
-            if id >= limits.max_files {
-                s.stopped = Some(Error::FileLimit {
-                    limit: limits.max_files,
-                });
-                break;
-            }
-            let Ok(item) = item else {
-                s.files.push(Entry {
-                    status: Status::Failed(Error::Inaccessible),
-                    limits,
-                    ..Default::default()
-                });
-                continue;
-            };
-            if item.file_type().is_dir() {
-                continue;
-            }
-            let mut e = Entry {
-                name: item.file_name().to_string_lossy().into(),
-                path: item.into_path(),
-                limits,
-                ..Default::default()
-            };
-            match read(&e.path, &limits) {
-                Ok(bytes) => {
-                    e.size = bytes.len() as u64;
-                    total += e.size;
-                    if total > limits.max_batch_size {
-                        s.stopped = Some(Error::BatchTooLarge {
-                            limit: limits.max_batch_size,
-                        });
-                        break;
-                    }
-                    e.hash = Sha256::digest(&bytes).into();
-                    let first = *seen.entry(e.hash).or_insert(id);
-                    if first != id {
-                        e.duplicate = Some(first)
-                    }
-                    if let Err(msg) = e.inspect(&bytes, cancel) {
-                        e.status = Status::Failed(msg)
-                    }
-                }
-                Err(msg) => e.status = Status::Failed(msg),
-            }
-            s.files.push(e);
-            progress(id + 1);
-        }
-        s.correlate();
-        s.prioritize("general").unwrap();
-        Ok(s)
     }
 }
 #[cfg(test)]
@@ -343,6 +497,97 @@ mod tests {
             .cloned()
             .collect();
         assert!(keys.contains(&"status".into()) && keys.contains(&"outcome".into()));
+    }
+    #[test]
+    fn streamed_hash_equals_whole_hash() {
+        let data: Vec<u8> = (0..10_000u32).map(|i| (i * 31 % 251) as u8).collect();
+        let whole: [u8; 32] = Sha256::digest(&data).into();
+        for chunk in [0, 1, 7, 4096, CHUNK] {
+            assert_eq!(hash_reader(&mut data.as_slice(), chunk).unwrap(), whole);
+        }
+    }
+    #[test]
+    fn large_text_streams_across_chunks() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.txt");
+        // A finding straddles the first chunk boundary, after a multi-byte character.
+        let mut text = "é".repeat((CHUNK - 10) / 2);
+        text.push_str(" jane.doe@example.com password = hunter2secret\n");
+        text.push_str(&"filler line\n".repeat(200_000));
+        text.push_str("x@y.io   \n\n");
+        std::fs::write(&path, &text).unwrap();
+        let s = Session::scan(
+            vec![path.clone(), path.clone()],
+            ScanLimits::default(),
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        let file = &s.files[0];
+        assert!(matches!(file.status, Status::Inspected), "{}", file.status);
+        assert_eq!(file.size, text.len() as u64);
+        assert_eq!(
+            file.fingerprint.unwrap().hash,
+            <[u8; 32]>::from(Sha256::digest(text.as_bytes()))
+        );
+        assert_eq!(s.files[1].duplicate, Some(0));
+        let mut whole = TextScanner::new(detect::rules(), MAX_MATCH, 1000);
+        whole.push(text.as_bytes()).unwrap();
+        let expected: Vec<_> = whole
+            .finish()
+            .unwrap()
+            .list
+            .into_iter()
+            .map(|f| (f.start, f.value))
+            .collect();
+        let got: Vec<_> = file
+            .findings
+            .iter()
+            .map(|f| (f.start, f.value.clone()))
+            .collect();
+        assert_eq!(got, expected);
+        assert!(got.iter().any(|(_, v)| v == "jane.doe@example.com"));
+        assert!(got.iter().any(|(_, v)| v == "x@y.io"));
+        for (start, value) in &got {
+            assert_eq!(&text[*start..start + value.len()], value);
+        }
+    }
+    #[test]
+    fn invalid_text_is_still_hashed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = vec![b'a'; CHUNK + 5];
+        bytes[3] = 0xff;
+        let path = dir.path().join("bad.txt");
+        std::fs::write(&path, &bytes).unwrap();
+        let other = dir.path().join("same.bin");
+        std::fs::write(&other, &bytes).unwrap();
+        let s = Session::scan(
+            vec![path, other],
+            ScanLimits::default(),
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(s.files[0].status, Status::Failed(Error::NotUtf8));
+        assert_eq!(s.files[0].size, bytes.len() as u64);
+        assert!(s.files[0].findings.is_empty());
+        assert_eq!(s.files[1].status, Status::Failed(Error::Unsupported));
+        assert_eq!(s.files[1].duplicate, Some(0));
+    }
+    #[test]
+    fn changed_segment_is_source_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, text).unwrap();
+            File::open(path).unwrap()
+        };
+        let source = write("source.txt", "line one\nsecret two\n");
+        let copy = write("copy.txt", "line one\nsecret two\n");
+        assert_eq!(segment(&source, &copy, 9..20).unwrap(), "secret two\n");
+        let changed = write("changed.txt", "line one\nsecret 2\n");
+        assert_eq!(segment(&changed, &copy, 9..20), Err(Error::SourceChanged));
+        assert_eq!(segment(&changed, &copy, 0..9).unwrap(), "line one\n");
     }
     #[test]
     fn screenshot() {

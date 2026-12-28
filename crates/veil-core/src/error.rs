@@ -94,6 +94,7 @@ errors! {
         LocalFilesOnly => "local_files_only", Input, "Local files only";
         LocalFoldersOnly => "local_folders_only", Input, "Local folders only";
         ConfirmationFailed => "confirmation_failed", Input, "Confirmation failed";
+        NothingToRescan => "nothing_to_rescan", Input, "Nothing to rescan";
         // Limit
         ArchiveEntryOrFindingLimit => "archive_entry_or_finding_limit", Limit, "Archive entry or finding limit";
         OcrFindingLimit => "ocr_finding_limit", Limit, "OCR finding limit";
