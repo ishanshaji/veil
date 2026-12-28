@@ -144,8 +144,8 @@ The plan implements milestone 1 in dependency order. Typed errors come first bec
 - [x] 6. Checkpoint - Ensure all tests pass
   - Run the full Rust suite (`cargo fmt --check`, clippy with `-D warnings`, `cargo test --workspace --locked`). Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Desktop preferences and commands
-  - [~] 7.1 Add `apps/desktop/src-tauri/src/prefs.rs`
+- [x] 7. Desktop preferences and commands
+  - [x] 7.1 Add `apps/desktop/src-tauri/src/prefs.rs`
     - Define `Preferences { version, policy, limits }`
     - Implement `parse(bytes)` with per-field fallback via `ScanLimits::set` and known-policy checks, returning `defaulted`; ignore unknown keys
     - Implement `save` with `NamedTempFile::new_in(dir)`, sync and persist; implement `reset` that treats `NotFound` as success; failures return `Error::PreferencesWrite`
@@ -153,7 +153,7 @@ The plan implements milestone 1 in dependency order. Typed errors come first bec
     - Add `serde` and `tempfile` dependencies and the `proptest` dev dependency
     - _Requirements: 5.1, 5.3, 5.4, 5.5, 5.6, 5.7_
 
-  - [~] 7.2 Add desktop commands
+  - [x] 7.2 Add desktop commands
     - `preferences_get` returns `{ preferences, defaulted }`
     - `preferences_set` validates, saves the file, then updates `Store`; on failure leaves `Store` and the old file unchanged
     - `preferences_reset` deletes the file and restores defaults
@@ -161,52 +161,52 @@ The plan implements milestone 1 in dependency order. Typed errors come first bec
     - `scan` uses the limits from `prefs` and stores roots; all commands return `Result<_, veil_core::Error>`
     - _Requirements: 1.7, 3.9, 4.6, 5.2_
 
-  - [~] 7.3 Write property test for preferences round trip
+  - [x] 7.3 Write property test for preferences round trip
     - **Property 10: Preferences round trip**
     - _Requirements: 5.1, 5.3_
 
-  - [~] 7.4 Write property test for per-field fallback
+  - [x] 7.4 Write property test for per-field fallback
     - **Property 11: Preferences fall back per field**
     - Generate arbitrary JSON values and byte sequences
     - _Requirements: 5.4_
 
-  - [~] 7.5 Write property test for allowed keys
+  - [x] 7.5 Write property test for allowed keys
     - **Property 12: Preferences hold only the allowed keys**
     - _Requirements: 5.5_
 
-  - [~] 7.6 Write unit tests for save failure and reset
+  - [x] 7.6 Write unit tests for save failure and reset
     - A failed save leaves the old file intact (read-only directory, skipped on Windows)
     - `reset` removes the file
     - _Requirements: 5.6, 5.7_
 
-- [ ] 8. Desktop frontend
-  - [~] 8.1 Add `apps/desktop/src/errors.ts` with `messageOf`
+- [x] 8. Desktop frontend
+  - [x] 8.1 Add `apps/desktop/src/errors.ts` with `messageOf`
     - Return `e.message` for Job_Error objects and `String(e)` otherwise; replace every `say(String(e))` call
     - Add a Vitest test for `messageOf`
     - _Requirements: 4.6_
 
-  - [~] 8.2 Add the settings dialog and preference loading
+  - [x] 8.2 Add the settings dialog and preference loading
     - Create `Settings.tsx` with a number input per limit (ceilings from a constant mirroring `ScanLimits::CEILING`), policy select, Save, Restore defaults and Reset preferences; close only when `preferences_set` succeeds and show the returned error otherwise
     - In `main.tsx`, call `preferences_get` on mount, apply the policy and show "Saved settings were invalid. Defaults applied." when `defaulted` is set; save on policy change
     - _Requirements: 1.7, 5.2, 5.3, 5.4, 5.7_
 
-  - [~] 8.3 Add the Rescan action
+  - [x] 8.3 Add the Rescan action
     - Show a Rescan button after a scan; call `rescan` and report "Rescanned · N reused · N re-inspected · N added · N removed"
     - Add `outcome` to the `Entry` type
     - _Requirements: 3.9_
 
-  - [~] 8.4 Write Playwright tests in `apps/desktop/browser/`
+  - [x] 8.4 Write Playwright tests in `apps/desktop/browser/`
     - Using the existing `__TAURI_INTERNALS__` mock: the settings dialog saves, shows an error and restores defaults; Rescan shows the summary; a Job_Error object shows its message; a defaulted preferences response shows the notice
     - _Requirements: 1.7, 3.9, 4.6, 5.4_
 
-- [ ] 9. Docs and final checkpoint
-  - [~] 9.1 Update documentation
+- [x] 9. Docs and final checkpoint
+  - [x] 9.1 Update documentation
     - Document the new options in `docs/CLI_REFERENCE.md`
     - Check off the completed milestone 1 items in `PROGRESS.md`, leaving "hosted CI result" unchecked
     - Add a `CHANGELOG.md` entry
     - _Requirements: 1.5_
 
-  - [~] 9.2 Run full validation and the benchmark
+  - [x] 9.2 Run full validation and the benchmark
     - Run every step in `.github/workflows/check.yml`: `cargo fmt --check`, clippy with `-D warnings`, `cargo test --workspace --locked`, `npm test` and `npx playwright test`
     - Run the 5,000-file benchmark in `benchmarks/` before and after the change and record the results in `docs/BENCHMARKS.md`
     - Ensure all tests pass, ask the user if questions arise.

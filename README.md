@@ -53,6 +53,6 @@ The [detectors](docs/DETECTION_ENGINE.md) include checksum checks for Aadhaar, p
 PNG, JPEG and WebP support OCR and PNG export. Plain UTF-8 text supports replacement. CSV and JSON support limited raw-text matches with structural checks. PDF text, Office XML and ZIP inspection are partial and read-only. See [coverage](docs/SUPPORTED_FORMATS.md), [threat model](docs/THREAT_MODEL.md) and [open milestones](PROGRESS.md).
 
 ## Validation and contributions
-Run `cargo test --workspace --locked` after the frontend build and `npm test` in apps/desktop. [Testing](docs/TESTING.md) includes browser checks. On one development run, 5,000 synthetic text files took 1.730 seconds. This development corpus repeats ten known templates. See [measurements](docs/BENCHMARKS.md) for the methodology.
+Run `cargo test --workspace --locked` after the frontend build and `npm test` in apps/desktop. [Testing](docs/TESTING.md) includes browser checks. In three development runs of a debug build, 5,000 synthetic text files took a median of 1.352 seconds. This development corpus repeats ten known templates. See [measurements](docs/BENCHMARKS.md) for the methodology.
 
 See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md) and the [Apache license](LICENSE). Thanks to the Tauri, React, Vite, TypeScript, Lucide, Cytoscape, Rust image, stdnum-rs, Gitleaks, regex, ZIP, quick-xml, Tesseract, ExifTool and Poppler projects. Inter and JetBrains Mono come from Fontsource. Distribution license review is open.

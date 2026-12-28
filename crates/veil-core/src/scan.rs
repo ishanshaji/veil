@@ -277,6 +277,10 @@ impl Session {
             self.roots, config, reuse, &policy, previous, cancel, progress,
         )
     }
+    /// Whether the session holds scanned roots, so `rescan` has something to do.
+    pub fn can_rescan(&self) -> bool {
+        !self.roots.is_empty()
+    }
     /// Replaces the limits used by the next rescan. Invalid limits are
     /// rejected and the current limits are kept.
     pub fn set_limits(&mut self, limits: ScanLimits) -> Result<()> {
@@ -299,6 +303,8 @@ mod tests {
         let no = AtomicBool::new(false);
         let roots = vec![dir.path().to_path_buf()];
         let first = Session::scan(roots.clone(), ScanLimits::default(), &no, |_| {}).unwrap();
+        assert!(first.can_rescan());
+        assert!(!Session::default().can_rescan());
         assert!(matches!(
             Session::default().rescan(&no, |_| {}),
             Err(Error::NothingToRescan)

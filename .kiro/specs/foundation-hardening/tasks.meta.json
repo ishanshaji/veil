@@ -31,6 +31,18 @@
     "5.3 Write property test for reuse of unchanged files": {
       "status": "passed",
       "lastRunTimestamp": 1798458564690
+    },
+    "7.3 Write property test for preferences round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1798460766975
+    },
+    "7.4 Write property test for per-field fallback": {
+      "status": "passed",
+      "lastRunTimestamp": 1798460939160
+    },
+    "7.5 Write property test for allowed keys": {
+      "status": "passed",
+      "lastRunTimestamp": 1798461000044
     }
   },
   "executionHistory": {
@@ -447,6 +459,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924697
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460571012
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460707747
       }
     ],
     "7.2 Add desktop commands": [
@@ -454,6 +476,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924711
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460721436
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460838036
       }
     ],
     "7.3 Write property test for preferences round trip": [
@@ -461,6 +493,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924726
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460728366
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460838537
       }
     ],
     "7.4 Write property test for per-field fallback": [
@@ -468,6 +510,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924739
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460851602
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460952604
       }
     ],
     "7.5 Write property test for allowed keys": [
@@ -475,6 +527,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924752
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460961767
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461265472
       }
     ],
     "7.6 Write unit tests for save failure and reset": [
@@ -482,6 +544,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924765
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461276100
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461351463
       }
     ],
     "8.1 Add `apps/desktop/src/errors.ts` with `messageOf`": [
@@ -489,6 +561,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924779
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460856769
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460953027
       }
     ],
     "8.2 Add the settings dialog and preference loading": [
@@ -496,6 +578,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924792
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798460972007
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461265507
       }
     ],
     "8.3 Add the Rescan action": [
@@ -503,6 +595,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924804
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461281706
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461350782
       }
     ],
     "8.4 Write Playwright tests in `apps/desktop/browser/`": [
@@ -510,6 +612,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924817
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461370084
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461631278
       }
     ],
     "9.1 Update documentation": [
@@ -517,6 +629,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924829
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461642553
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461723240
       }
     ],
     "9.2 Run full validation and the benchmark": [
@@ -524,6 +646,16 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798454924840
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461740648
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798462208803
       }
     ],
     "1. Typed errors and status (error.rs)": [
@@ -552,6 +684,27 @@
         "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
         "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
         "timestamp": 1798458576438
+      }
+    ],
+    "7. Desktop preferences and commands": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461351494
+      }
+    ],
+    "8. Desktop frontend": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798461631294
+      }
+    ],
+    "9. Docs and final checkpoint": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798462208818
       }
     ]
   }

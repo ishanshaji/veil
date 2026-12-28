@@ -3770,10 +3770,13 @@ dependencies = [
 name = "veil-desktop"
 version = "0.1.0"
 dependencies = [
+ "proptest",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tempfile",
  "veil-core",
 ]
 

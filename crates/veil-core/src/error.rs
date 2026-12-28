@@ -170,6 +170,7 @@ errors! {
         Busy => "busy", Internal, "Busy";
         ScanFailed => "scan_failed", Internal, "Scan failed";
         ExportFailed => "export_failed", Internal, "Export failed";
+        PreferencesWrite => "preferences_write", Internal, "Preferences could not be saved";
     }
 }
 

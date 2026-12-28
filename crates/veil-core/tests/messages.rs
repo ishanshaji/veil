@@ -139,6 +139,8 @@ const FORMER: &[(Error, &str)] = &[
     (Error::Busy, "Busy"),
     (Error::ScanFailed, "Scan failed"),
     (Error::ExportFailed, "Export failed"),
+    // New in foundation-hardening: no former literal.
+    (Error::PreferencesWrite, "Preferences could not be saved"),
 ];
 
 #[test]

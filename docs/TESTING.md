@@ -10,4 +10,4 @@ cargo build --workspace --locked
 python3 benchmarks/evaluate.py
 ```
 
-Use CHROMIUM=/usr/bin/chromium for a preinstalled browser instead of installing Chromium. Playwright uses a test IPC adapter and a real CLI scan. It checks selection, undo, redo, clear and browser request destinations. Test native dialogs separately with the README workflow. Fixtures are synthetic. GPS tests require ExifTool. PDF tests require pdftotext. OCR tests require English trained data. Real detection results can vary across versions.
+Use CHROMIUM=/usr/bin/chromium for a preinstalled browser instead of installing Chromium. Playwright uses a test IPC adapter and a real CLI scan. It checks selection, undo, redo, clear, settings, Rescan, error messages and browser request destinations. Test native dialogs separately with the README workflow. `cargo test` includes proptest property tests for limits, chunked detection, rescans, errors and preferences. Fixtures are synthetic. GPS tests require ExifTool. PDF tests require pdftotext. OCR tests require English trained data. Real detection results can vary across versions.

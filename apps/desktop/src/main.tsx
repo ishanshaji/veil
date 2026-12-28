@@ -1,6 +1,14 @@
 import { Exposure } from "./Map";
 import type { Link } from "./links";
-import policies from "../../../resources/policies.json";
+import { messageOf } from "./errors";
+import { Settings } from "./Settings";
+import {
+  POLICIES,
+  defaultPreferences,
+  loaded,
+  toPreferences,
+  type Preferences,
+} from "./limits";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -18,6 +26,8 @@ import {
   Redo,
   Eye,
   LockKeyhole,
+  Settings as Gear,
+  RefreshCw,
 } from "lucide-react";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
@@ -44,6 +54,7 @@ type Entry = {
   duplicate: number | null;
   image: boolean;
   findings: Finding[];
+  outcome: { state: string; code: string; class?: string };
 };
 type Session = {
   links?: Link[];
@@ -70,6 +81,42 @@ function App() {
     count = p.ids.length + p.manual.length;
   const [map, view] = useState(false),
     [policy, profile] = useState("general");
+  const [prefs, setPrefs] = useState<Preferences>(defaultPreferences),
+    [settings, openSettings] = useState(false);
+  function applyPrefs(next: Preferences) {
+    setPrefs(next);
+    profile(next.policy);
+  }
+  useEffect(() => {
+    let live = true;
+    invoke<unknown>("preferences_get")
+      .then((r) => {
+        if (!live) return;
+        const { preferences, defaulted } = loaded(r);
+        applyPrefs(preferences);
+        if (defaulted) say("Saved settings were invalid. Defaults applied.");
+      })
+      .catch((e) => {
+        if (live) say(messageOf(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function changePolicy(next: string) {
+    const previous = policy;
+    profile(next);
+    const preferences = { ...prefs, policy: next };
+    try {
+      const r = await invoke<unknown>("preferences_set", { preferences });
+      setPrefs(
+        typeof r === "object" && r !== null ? toPreferences(r) : preferences,
+      );
+    } catch (e) {
+      profile(previous);
+      say(messageOf(e));
+    }
+  }
   const [order, sort] = useState("location");
   const priorities = ["critical", "high", "medium", "low"];
   const visible = (file?.findings ?? [])
@@ -126,7 +173,7 @@ function App() {
         .then((v) => {
           if (live) show("data:image/png;base64," + v);
         })
-        .catch((e) => say(String(e)));
+        .catch((e) => say(messageOf(e)));
     return () => {
       live = false;
     };
@@ -142,7 +189,42 @@ function App() {
         if (!next.files.length) say("No files found");
       }
     } catch (e) {
-      say(String(e));
+      say(messageOf(e));
+    } finally {
+      wait("");
+    }
+  }
+  async function rescan() {
+    if (busy) return;
+    wait("Rescanning…");
+    try {
+      const r = await invoke<{
+        session: Session;
+        summary: {
+          reused: number;
+          reinspected: number;
+          added: number;
+          removed: number;
+        };
+      }>("rescan");
+      if (!r?.session) return;
+      set(r.session);
+      // Plan ids refer to finding indexes, which may have changed.
+      choose(i < r.session.files.length ? i : 0);
+      const m = r.summary;
+      say(
+        "Rescanned · " +
+          m.reused +
+          " reused · " +
+          m.reinspected +
+          " re-inspected · " +
+          m.added +
+          " added · " +
+          m.removed +
+          " removed",
+      );
+    } catch (e) {
+      say(messageOf(e));
     } finally {
       wait("");
     }
@@ -182,7 +264,7 @@ function App() {
             r.copy,
         );
     } catch (e) {
-      say("Export failed · " + String(e));
+      say("Export failed · " + messageOf(e));
     } finally {
       wait("");
     }
@@ -212,10 +294,24 @@ function App() {
         <small>
           <LockKeyhole /> Local processing
         </small>
+        <button
+          aria-label="Settings"
+          disabled={!!busy}
+          onClick={() => openSettings(true)}
+        >
+          <Gear />
+        </button>
         <button aria-label="Change theme" onClick={() => theme(!light)}>
           <Sun />
         </button>
       </header>
+      {settings && (
+        <Settings
+          preferences={prefs}
+          onChange={applyPrefs}
+          onClose={() => openSettings(false)}
+        />
+      )}
       <main>
         <nav>
           <div>
@@ -235,7 +331,7 @@ function App() {
                   await invoke("report", { format });
                   say("Anonymous report saved");
                 } catch (error) {
-                  say(String(error));
+                  say(messageOf(error));
                 }
               }}
             >
@@ -251,9 +347,9 @@ function App() {
             aria-label="Next scan policy"
             title="Policy for next scan"
             value={policy}
-            onChange={(e) => profile(e.target.value)}
+            onChange={(e) => void changePolicy(e.target.value)}
           >
-            {Object.keys(policies.profiles).map((k) => (
+            {POLICIES.map((k) => (
               <option key={k} value={k}>
                 Next · {k} ▾
               </option>
@@ -278,6 +374,12 @@ function App() {
                 >
                   <Trash2 />
                   Clear
+                </button>
+              )}
+              {file && (
+                <button onClick={rescan}>
+                  <RefreshCw />
+                  Rescan
                 </button>
               )}
               <button onClick={() => scan("folder")}>

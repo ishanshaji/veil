@@ -4,7 +4,8 @@ Development snapshot 0.1.0. An unchecked item is required before calling its mil
 
 ## 1 · Foundation
 - [x] Rust workspace, Tauri 2, React, TypeScript, Vite, native dialogs, drop events, session clearing, recursive scans, duplicate hashes, scan progress and cancellation, Linux CI definition
-- [ ] Configurable limits, streaming, incremental scans, typed job errors, persistent preferences and hosted CI result
+- [x] Configurable limits (CLI options and desktop settings), streamed text hashing and detection, incremental rescans, typed job errors, persistent preferences
+- [ ] Hosted CI result, streaming for images, PDF, ZIP and export (these still read whole files)
 
 ## 2 · Detection
 - [x] Shared CLI and desktop rules, masked evidence, eight policy profiles, metadata tag presence
