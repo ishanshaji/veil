@@ -34,6 +34,109 @@ fn codes_and_report_privacy() {
 }
 
 #[test]
+fn limit_options() {
+    let cli = env!("CARGO_BIN_EXE_veil");
+    let dir = std::env::temp_dir().join(format!("veil-cli-limits-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let plain = dir.join("plain.txt");
+    fs::write(&plain, "ordinary text").unwrap();
+    let emails = dir.join("emails.txt");
+    fs::write(
+        &emails,
+        "a.person@example.com\nb.person@example.com\nc.person@example.com",
+    )
+    .unwrap();
+    let scan = |file: &std::path::Path, args: &[&str]| {
+        Command::new(cli)
+            .arg("scan")
+            .arg(file)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    // Each option is accepted with a valid value, alone and together.
+    let valid = [
+        ("--max-file-size", "1000"),
+        ("--max-files", "1"),
+        ("--max-batch-size", "1000"),
+        ("--max-image-pixels", "1"),
+        ("--max-findings", "1"),
+    ];
+    for (option, value) in valid {
+        let out = scan(&plain, &[option, value]);
+        assert_eq!(out.status.code(), Some(0), "{option}");
+    }
+    let all: Vec<&str> = valid.iter().flat_map(|(o, v)| [*o, *v]).collect();
+    let mut mixed = vec!["--format", "json"];
+    mixed.extend(&all);
+    mixed.extend(["--policy", "general"]);
+    assert_eq!(scan(&plain, &mixed).status.code(), Some(0));
+    // Non-numeric, zero and over-ceiling values exit 2 with a stderr message.
+    let ceilings = [
+        ("--max-file-size", "maxFileSize", "100000001"),
+        ("--max-files", "maxFiles", "10001"),
+        ("--max-batch-size", "maxBatchSize", "1000000001"),
+        ("--max-image-pixels", "maxImagePixels", "50000001"),
+        ("--max-findings", "maxFindings", "1001"),
+    ];
+    for (option, field, over) in ceilings {
+        for bad in ["ten", "-1", "1.5"] {
+            let out = scan(&plain, &[option, bad]);
+            assert_eq!(out.status.code(), Some(2), "{option} {bad}");
+            let stderr = String::from_utf8(out.stderr).unwrap();
+            assert!(
+                stderr.contains(&format!("Invalid value for {option}")),
+                "{stderr}"
+            );
+        }
+        for bad in ["0", over] {
+            let out = scan(&plain, &[option, bad]);
+            assert_eq!(out.status.code(), Some(2), "{option} {bad}");
+            let stderr = String::from_utf8(out.stderr).unwrap();
+            assert!(
+                stderr.contains("Invalid limit") && stderr.contains(field),
+                "{stderr}"
+            );
+        }
+    }
+    // Without a limit the findings are reported (exit 1); a finding limit
+    // below the number of findings marks the file partial (exit 4).
+    assert_eq!(scan(&emails, &[]).status.code(), Some(1));
+    assert_eq!(
+        scan(&emails, &["--max-findings", "1"]).status.code(),
+        Some(4)
+    );
+    // Sanitize accepts limit options too.
+    let out_dir = dir.join("out");
+    fs::create_dir(&out_dir).unwrap();
+    let sanitize = |args: &[&str]| {
+        let mut child = Command::new(cli)
+            .arg("sanitize")
+            .arg(&emails)
+            .args(["--output", out_dir.to_str().unwrap()])
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(child.stdin.as_mut().unwrap(), b"REDACT\n").unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let out = sanitize(&["--max-findings", "10", "--max-file-size", "1000"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8(out.stdout)
+        .unwrap()
+        .contains("Verified 3"));
+    let out = sanitize(&["--max-files", "0"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8(out.stderr)
+        .unwrap()
+        .contains("Invalid limit"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn missing_configured_parser_marks_incomplete() {
     let result = Command::new(env!("CARGO_BIN_EXE_veil"))
         .env("VEIL_GITLEAKS", "relative-tool")

@@ -115,7 +115,7 @@ fn classify(cat: &str, v: &str, prefix: &str) -> Option<&'static str> {
     }
 }
 
-pub fn find(text: &str) -> Vec<Finding> {
+pub fn find(text: &str, limits: &ScanLimits) -> Vec<Finding> {
     // Trailing whitespace cannot contribute a value. Preserve leading byte offsets.
     let text = text.trim_end();
     let mut hits = Vec::new();
@@ -148,7 +148,8 @@ pub fn find(text: &str) -> Vec<Finding> {
                 member: None,
                 start: m.start(),
             });
-            if hits.len() >= 1001 {
+            // One finding past the limit marks the file as limited.
+            if hits.len() > limits.max_findings {
                 break 'outer;
             }
         }

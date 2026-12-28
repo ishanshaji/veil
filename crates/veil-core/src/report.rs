@@ -16,8 +16,8 @@ impl Session {
             "Findings describe the original scan. Absence of findings cannot establish safety."
                 .into(),
         ];
-        if let Some(reason) = self.stopped {
-            lines.push(reason.into())
+        if let Some(reason) = &self.stopped {
+            lines.push(reason.message())
         }
         for (n, f) in self.files.iter().enumerate() {
             lines.push(format!(
@@ -48,7 +48,7 @@ impl Session {
                 Ok(format!("<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'\"><title>VEIL privacy review</title><pre>{body}</pre>"))
             }
             "pdf" => Ok(pdf(lines)),
-            _ => Err("Choose json, html, pdf or text"),
+            _ => Err(Error::ChooseReportFormat),
         }
     }
     pub fn save_report(&self, path: &Path, format: &str) -> Result<()> {
@@ -58,12 +58,12 @@ impl Session {
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
         let mut file =
-            tempfile::NamedTempFile::new_in(parent).map_err(|_| "Report storage unavailable")?;
+            tempfile::NamedTempFile::new_in(parent).map_err(|_| Error::ReportStorageUnavailable)?;
         file.write_all(content.as_bytes())
             .and_then(|_| file.as_file().sync_all())
-            .map_err(|_| "Report write failed")?;
+            .map_err(|_| Error::ReportWriteFailed)?;
         file.persist_noclobber(path)
-            .map_err(|_| "Choose a new report filename")?;
+            .map_err(|_| Error::ChooseNewReportFilename)?;
         Ok(())
     }
 }

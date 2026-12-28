@@ -1,5 +1,5 @@
 use std::{fs, sync::atomic::AtomicBool};
-use veil_core::Session;
+use veil_core::{ScanLimits, Session};
 
 fn scan(samples: &[&str]) -> (tempfile::TempDir, Session) {
     let dir = tempfile::tempdir().unwrap();
@@ -12,7 +12,16 @@ fn scan(samples: &[&str]) -> (tempfile::TempDir, Session) {
             path
         })
         .collect();
-    (dir, Session::scan(paths, &AtomicBool::new(false), |_| {}))
+    (
+        dir,
+        Session::scan(
+            paths,
+            ScanLimits::default(),
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap(),
+    )
 }
 
 #[test]
@@ -93,7 +102,13 @@ fn overlapping_selections_preserve_neighbors() {
 fn screenshot_card_grouped_words() {
     let path = std::path::PathBuf::from("../../tests/fixtures/card.png");
     let before = fs::read(&path).unwrap();
-    let s = Session::scan(vec![path.clone()], &AtomicBool::new(false), |_| {});
+    let s = Session::scan(
+        vec![path.clone()],
+        ScanLimits::default(),
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
     let entry = &s.files[0];
     assert_eq!(entry.findings.len(), 1);
     assert_eq!(entry.findings[0].category, "Payment card");

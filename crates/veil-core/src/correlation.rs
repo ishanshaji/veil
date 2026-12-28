@@ -21,7 +21,7 @@ pub fn policies() -> BTreeMap<String, Policy> {
 }
 impl Session {
     pub fn prioritize(&mut self, id: &str) -> Result<()> {
-        let p = policies().remove(id).ok_or("Unknown policy")?;
+        let p = policies().remove(id).ok_or(Error::UnknownPolicy)?;
         self.advice = p.advice;
         for h in self.files.iter_mut().flat_map(|f| &mut f.findings) {
             h.severity = if h.category == "Credential" {

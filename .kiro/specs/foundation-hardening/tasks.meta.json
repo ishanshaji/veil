@@ -1,0 +1,394 @@
+{
+  "pbtResults": {
+    "1.4 Write property test for error serialization": {
+      "status": "passed",
+      "lastRunTimestamp": 1798455621896
+    },
+    "2.3 Write property test for limit validation": {
+      "status": "passed",
+      "lastRunTimestamp": 1798455992939
+    },
+    "2.4 Write property test for exceeded limits": {
+      "status": "passed",
+      "lastRunTimestamp": 1798456071152
+    }
+  },
+  "executionHistory": {
+    "1.1 Add `crates/veil-core/src/error.rs` with `Error`, `Class` and the `Result<T>` alias": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924380
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454944003
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455292402
+      }
+    ],
+    "1.2 Add `Status` and `Partial` enums replacing `Entry.status: String`": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924394
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455304678
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455468200
+      }
+    ],
+    "1.3 Update the CLI and desktop backend to compile with typed errors": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924409
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455476984
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455563289
+      }
+    ],
+    "1.4 Write property test for error serialization": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924423
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455573568
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455673675
+      }
+    ],
+    "1.5 Write unit tests for messages, status text and cancellation": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924435
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455581380
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455674679
+      }
+    ],
+    "2.1 Add `crates/veil-core/src/limits.rs` and thread `ScanLimits` through the Engine": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924450
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455687331
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455929466
+      }
+    ],
+    "2.2 Add limit options to the CLI": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924463
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455938225
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456012789
+      }
+    ],
+    "2.3 Write property test for limit validation": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924477
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455944940
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456013081
+      }
+    ],
+    "2.4 Write property test for exceeded limits": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924490
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456024079
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456094794
+      }
+    ],
+    "2.5 Write CLI exit tests and the defaults unit test": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924505
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456030885
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456095090
+      }
+    ],
+    "3. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924520
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456103270
+      },
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456205721
+      }
+    ],
+    "4.1 Bound every detection rule": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924532
+      }
+    ],
+    "4.2 Implement `TextScanner` in `crates/veil-core/src/stream.rs`": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924546
+      }
+    ],
+    "4.3 Stream hashing and text inspection": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924557
+      }
+    ],
+    "4.4 Write property test for streamed hashing": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924571
+      }
+    ],
+    "4.5 Write property test for chunked detection": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924585
+      }
+    ],
+    "4.6 Write property test for finding offsets": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924598
+      }
+    ],
+    "4.7 Write edge test for oversized images": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924608
+      }
+    ],
+    "5.1 Implement the shared walk loop and `Session::rescan` in `crates/veil-core/src/scan.rs`": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924621
+      }
+    ],
+    "5.2 Write property test for rescan equivalence": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924634
+      }
+    ],
+    "5.3 Write property test for reuse of unchanged files": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924647
+      }
+    ],
+    "5.4 Write example tests for config changes and fingerprint privacy": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924659
+      }
+    ],
+    "5.5 Write property test for error privacy": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924671
+      }
+    ],
+    "6. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924685
+      }
+    ],
+    "7.1 Add `apps/desktop/src-tauri/src/prefs.rs`": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924697
+      }
+    ],
+    "7.2 Add desktop commands": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924711
+      }
+    ],
+    "7.3 Write property test for preferences round trip": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924726
+      }
+    ],
+    "7.4 Write property test for per-field fallback": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924739
+      }
+    ],
+    "7.5 Write property test for allowed keys": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924752
+      }
+    ],
+    "7.6 Write unit tests for save failure and reset": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924765
+      }
+    ],
+    "8.1 Add `apps/desktop/src/errors.ts` with `messageOf`": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924779
+      }
+    ],
+    "8.2 Add the settings dialog and preference loading": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924792
+      }
+    ],
+    "8.3 Add the Rescan action": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924804
+      }
+    ],
+    "8.4 Write Playwright tests in `apps/desktop/browser/`": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924817
+      }
+    ],
+    "9.1 Update documentation": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924829
+      }
+    ],
+    "9.2 Run full validation and the benchmark": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798454924840
+      }
+    ],
+    "1. Typed errors and status (error.rs)": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798455674693
+      }
+    ],
+    "2. Configurable limits (limits.rs)": [
+      {
+        "executionId": "9c92dd1e-74a4-411e-8597-9b57ff133904",
+        "chatSessionId": "sess_d339e311-a9e1-41ee-a4e8-586e4b5f614e",
+        "timestamp": 1798456095107
+      }
+    ]
+  }
+}

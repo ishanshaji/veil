@@ -2,7 +2,7 @@ use super::*;
 pub fn run(program: &str, args: &[&str], data: &[u8], cancel: &AtomicBool) -> Result<String> {
     crate::process::run(std::process::Command::new(program).args(args), data, cancel)
 }
-pub fn scan(img: &RgbaImage, cancel: &AtomicBool) -> Result<Vec<Finding>> {
+pub fn scan(img: &RgbaImage, limits: &ScanLimits, cancel: &AtomicBool) -> Result<Vec<Finding>> {
     let text = run(
         "tesseract",
         &["stdin", "stdout", "-l", "eng", "--psm", "6", "tsv"],
@@ -10,9 +10,9 @@ pub fn scan(img: &RgbaImage, cancel: &AtomicBool) -> Result<Vec<Finding>> {
         cancel,
     )?;
     if !text.starts_with("level\t") {
-        return Err("Invalid or excessive OCR output");
+        return Err(Error::InvalidOcrOutput);
     }
-    parse_words(&text, img.width(), img.height())
+    parse_words(&text, img.width(), img.height(), limits)
 }
 
 struct Word {
@@ -21,8 +21,13 @@ struct Word {
     area: Rect,
     uncertain: bool,
 }
-fn collect_line(text: &str, words: &[Word], hits: &mut Vec<Finding>) -> Result<()> {
-    for mut h in detect::find(text) {
+fn collect_line(
+    text: &str,
+    words: &[Word],
+    hits: &mut Vec<Finding>,
+    limits: &ScanLimits,
+) -> Result<()> {
+    for mut h in detect::find(text, limits) {
         let mut x = u32::MAX;
         let mut y = u32::MAX;
         let (mut right, mut bottom) = (0, 0);
@@ -40,7 +45,7 @@ fn collect_line(text: &str, words: &[Word], hits: &mut Vec<Finding>) -> Result<(
             }
         }
         if right <= x || bottom <= y {
-            return Err("Invalid OCR location");
+            return Err(Error::InvalidOcrLocation);
         }
         h.area = Some(Rect {
             x,
@@ -49,13 +54,13 @@ fn collect_line(text: &str, words: &[Word], hits: &mut Vec<Finding>) -> Result<(
             h: bottom - y,
         });
         hits.push(h);
-        if hits.len() > 1000 {
-            return Err("OCR finding limit");
+        if hits.len() > limits.max_findings {
+            return Err(Error::OcrFindingLimit);
         }
     }
     Ok(())
 }
-fn parse_words(tsv: &str, width: u32, height: u32) -> Result<Vec<Finding>> {
+fn parse_words(tsv: &str, width: u32, height: u32, limits: &ScanLimits) -> Result<Vec<Finding>> {
     let mut hits = Vec::new();
     let mut words = Vec::new();
     let mut line = String::new();
@@ -63,18 +68,18 @@ fn parse_words(tsv: &str, width: u32, height: u32) -> Result<Vec<Finding>> {
     for row in tsv.lines().filter(|l| l.starts_with("5\t")) {
         let cols: Vec<_> = row.splitn(12, '\t').collect();
         if cols.len() != 12 {
-            return Err("Invalid OCR word");
+            return Err(Error::InvalidOcrWord);
         }
-        let num = |i: usize| cols[i].parse::<u32>().map_err(|_| "Invalid coordinate");
+        let num = |i: usize| cols[i].parse::<u32>().map_err(|_| Error::InvalidCoordinate);
         let next = Some((num(1)?, num(2)?, num(3)?, num(4)?));
         if next != key {
-            collect_line(&line, &words, &mut hits)?;
+            collect_line(&line, &words, &mut hits, limits)?;
             line.clear();
             words.clear();
             key = next;
         }
         if words.len() > 4096 {
-            return Err("OCR line limit");
+            return Err(Error::OcrLineLimit);
         }
         let left = num(6)?;
         let top = num(7)?;
@@ -83,7 +88,7 @@ fn parse_words(tsv: &str, width: u32, height: u32) -> Result<Vec<Finding>> {
         let right = left.saturating_add(num(8)?).saturating_add(5).min(width);
         let bottom = top.saturating_add(num(9)?).saturating_add(5).min(height);
         if right <= x || bottom <= y {
-            return Err("Invalid OCR box");
+            return Err(Error::InvalidOcrBox);
         }
         if !line.is_empty() {
             line.push(' ')
@@ -102,13 +107,13 @@ fn parse_words(tsv: &str, width: u32, height: u32) -> Result<Vec<Finding>> {
             uncertain: !cols[10].parse::<f32>().is_ok_and(|n| n >= 85.),
         });
     }
-    collect_line(&line, &words, &mut hits)?;
+    collect_line(&line, &words, &mut hits, limits)?;
     Ok(hits)
 }
 #[test]
 fn words_share_box_only_across_matching_span() {
     let tsv="5\t1\t1\t1\t1\t1\t0\t0\t45\t20\t99\tpassword:\n5\t1\t1\t1\t1\t2\t62\t0\t38\t20\t74\tfictional";
-    let hits = parse_words(tsv, 100, 20).unwrap();
+    let hits = parse_words(tsv, 100, 20, &ScanLimits::default()).unwrap();
     assert_eq!(
         hits[0].area,
         Some(Rect {

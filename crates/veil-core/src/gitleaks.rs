@@ -9,7 +9,7 @@ fn command() -> Result<Option<Command>> {
     };
     let path = PathBuf::from(executable);
     if !path.is_absolute() || !path.is_file() {
-        return Err("Gitleaks requires an absolute executable path");
+        return Err(Error::GitleaksPath);
     }
     let mut command = Command::new(path);
     command.env_clear();
@@ -23,7 +23,7 @@ pub fn doctor() -> Result<Option<String>> {
     let Some(mut cmd) = command()? else {
         return Ok(None);
     };
-    let dir = tempfile::tempdir().map_err(|_| "Gitleaks working directory unavailable")?;
+    let dir = tempfile::tempdir().map_err(|_| Error::GitleaksDirUnavailable)?;
     let version = crate::process::run(
         cmd.current_dir(dir.path()).arg("version"),
         &[],
@@ -40,11 +40,16 @@ struct Match {
     #[serde(rename = "EndLine")]
     end: usize,
 }
-pub fn extend(text: &str, hits: &mut Vec<Finding>, cancel: &AtomicBool) -> Result<()> {
+pub fn extend(
+    text: &str,
+    hits: &mut Vec<Finding>,
+    limits: &ScanLimits,
+    cancel: &AtomicBool,
+) -> Result<()> {
     let Some(mut cmd) = command()? else {
         return Ok(());
     };
-    let dir = tempfile::tempdir().map_err(|_| "Gitleaks working directory unavailable")?;
+    let dir = tempfile::tempdir().map_err(|_| Error::GitleaksDirUnavailable)?;
     let output = crate::process::run(
         cmd.current_dir(dir.path()).args([
             "stdin",
@@ -63,27 +68,27 @@ pub fn extend(text: &str, hits: &mut Vec<Finding>, cancel: &AtomicBool) -> Resul
         cancel,
     )?;
     let matches: Vec<Match> =
-        serde_json::from_str(&output).map_err(|_| "Invalid Gitleaks output")?;
+        serde_json::from_str(&output).map_err(|_| Error::InvalidGitleaksOutput)?;
     if matches.is_empty() {
         return Ok(());
     }
-    if matches.len() > 1000 {
-        return Err("Gitleaks finding limit");
+    if matches.len() > limits.max_findings {
+        return Err(Error::GitleaksFindingLimit);
     }
     let mut starts = vec![0];
     for (i, _) in text.match_indices('\n') {
         if starts.len() >= 1_000_000 {
-            return Err("Gitleaks line limit");
+            return Err(Error::GitleaksLineLimit);
         }
         starts.push(i + 1)
     }
     for m in matches {
-        let index = m.line.checked_sub(1).ok_or("Invalid Gitleaks line")?;
-        let offset = *starts.get(index).ok_or("Invalid Gitleaks line")?;
+        let index = m.line.checked_sub(1).ok_or(Error::InvalidGitleaksLine)?;
+        let offset = *starts.get(index).ok_or(Error::InvalidGitleaksLine)?;
         let end = starts.get(m.end).copied().unwrap_or(text.len());
-        let segment = text.get(offset..end).ok_or("Invalid Gitleaks span")?;
+        let segment = text.get(offset..end).ok_or(Error::InvalidGitleaksSpan)?;
         if m.secret.is_empty() || !segment.contains(&m.secret) {
-            return Err("Unmapped Gitleaks result");
+            return Err(Error::UnmappedGitleaksResult);
         }
         if m.secret == "[REDACTED]" {
             continue;
@@ -97,8 +102,8 @@ pub fn extend(text: &str, hits: &mut Vec<Finding>, cancel: &AtomicBool) -> Resul
             }) {
                 continue;
             }
-            if hits.len() >= 1000 {
-                return Err("Gitleaks finding limit");
+            if hits.len() >= limits.max_findings {
+                return Err(Error::GitleaksFindingLimit);
             }
             hits.push(Finding {
                 category: "Credential",

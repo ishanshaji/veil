@@ -6,7 +6,13 @@ use std::{
 };
 use veil_core::*;
 fn scan(paths: Vec<PathBuf>) -> Session {
-    Session::scan(paths, &AtomicBool::new(false), |_| {})
+    Session::scan(
+        paths,
+        ScanLimits::default(),
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap()
 }
 #[test]
 fn provenance_and_policy() {
@@ -59,10 +65,11 @@ fn duplicates_cancel_and_invalid() {
     assert_eq!(s.files[1].duplicate, Some(0));
     assert!(s.files[0].findings.is_empty());
     let stop = AtomicBool::new(false);
-    let s = Session::scan(vec![p.clone(), p], &stop, |_| {
+    let s = Session::scan(vec![p.clone(), p], ScanLimits::default(), &stop, |_| {
         stop.store(true, Ordering::Relaxed)
-    });
-    assert_eq!(s.stopped, Some("Cancelled"));
+    })
+    .unwrap();
+    assert_eq!(s.stopped, Some(veil_core::Error::Cancelled));
     assert_eq!(s.files.len(), 1);
 }
 #[test]
@@ -95,7 +102,7 @@ fn archives() {
     assert!(!s.anonymous().unwrap().to_string().contains("private.docx"));
     assert!(!s.files[0].editable);
     fs::write(&p, zip("a.zip", &zip("b.zip", &zip("c.zip", &data)))).unwrap();
-    assert_eq!(scan(vec![p]).files[0].status, "Archive depth limit");
+    assert_eq!(scan(vec![p]).files[0].status.text(), "Archive depth limit");
 }
 #[test]
 fn gps() {
@@ -157,7 +164,7 @@ fn reports() {
 #[test]
 fn document_coverage() {
     let s = scan(vec!["../../tests/fixtures/demo/resume.pdf".into()]);
-    assert_eq!(s.files[0].status, "Partial · PDF text layer only");
+    assert_eq!(s.files[0].status.text(), "Partial · PDF text layer only");
     assert_eq!(s.files[0].findings.len(), 1);
     assert!(!s.files[0].editable);
 }
@@ -166,11 +173,17 @@ fn unsupported_and_symlink() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("unknown.bin");
     fs::write(&file, b"\0").unwrap();
-    assert_eq!(scan(vec![file.clone()]).files[0].status, "Unsupported");
+    assert_eq!(
+        scan(vec![file.clone()]).files[0].status.text(),
+        "Unsupported"
+    );
     #[cfg(unix)]
     {
         let link = dir.path().join("link.txt");
         std::os::unix::fs::symlink(file, &link).unwrap();
-        assert!(scan(vec![link]).files[0].status.starts_with("Skipped"))
+        assert!(scan(vec![link]).files[0]
+            .status
+            .text()
+            .starts_with("Skipped"))
     }
 }

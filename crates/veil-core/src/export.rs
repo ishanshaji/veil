@@ -1,5 +1,9 @@
 use super::*;
 use std::io::Write;
+/// Limits for reading back a copy Veil just wrote. A redacted copy can be a few
+/// bytes larger than its source, so it is checked against the ceiling instead of
+/// the configured file size.
+const OWN_COPY: ScanLimits = ScanLimits::CEILING;
 #[derive(Serialize)]
 pub struct Receipt {
     pub copy: String,
@@ -9,23 +13,24 @@ pub struct Receipt {
 impl Entry {
     pub fn export(&self, ids: &[usize], manual: &[Rect], dir: &Path) -> Result<Receipt> {
         if !self.editable {
-            return Err("Detection only");
+            return Err(Error::DetectionOnly);
         }
         if !self.image {
             return self.export_text(ids, dir);
         }
-        let mut img = decode(&self.current()?)?;
+        let limits = &self.limits;
+        let mut img = decode(&self.current()?, limits)?;
         let mut areas = manual.to_vec();
         for id in ids {
             areas.push(
                 self.findings
                     .get(*id)
                     .and_then(|f| f.area)
-                    .ok_or("Invalid finding")?,
+                    .ok_or(Error::InvalidFinding)?,
             )
         }
         if (areas.is_empty() && self.metadata.is_empty()) || areas.len() > 1000 {
-            return Err("Select 1–1000 regions");
+            return Err(Error::SelectRegions);
         }
         for r in &areas {
             if r.w == 0
@@ -33,7 +38,7 @@ impl Entry {
                 || r.w > img.width().saturating_sub(r.x)
                 || r.h > img.height().saturating_sub(r.y)
             {
-                return Err("Invalid region");
+                return Err(Error::InvalidRegion);
             }
             for y in r.y..r.y + r.h {
                 for x in r.x..r.x + r.w {
@@ -44,13 +49,13 @@ impl Entry {
         let mut temp = tempfile::Builder::new()
             .prefix(".veil-")
             .tempfile_in(dir)
-            .map_err(|_| "Cannot create temporary copy")?;
+            .map_err(|_| Error::TempCopyFailed)?;
         temp.write_all(&png(&img)?)
             .and_then(|_| temp.as_file().sync_all())
-            .map_err(|_| "Cannot write copy")?;
-        let check = decode(&read(temp.path())?)?;
+            .map_err(|_| Error::WriteCopyFailed)?;
+        let check = decode(&read(temp.path(), &OWN_COPY)?, limits)?;
         if img != check {
-            return Err("Pixel verification failed");
+            return Err(Error::PixelVerificationFailed);
         }
         for r in &areas {
             if !image::imageops::crop_imm(&check, r.x, r.y, r.w, r.h)
@@ -58,15 +63,16 @@ impl Entry {
                 .pixels()
                 .all(|p| p.0 == [0, 0, 0, 255])
             {
-                return Err("Region verification failed");
+                return Err(Error::RegionVerificationFailed);
             }
         }
         if !self.metadata.is_empty()
-            && !documents::metadata(&read(temp.path())?, &AtomicBool::new(false))?.is_empty()
+            && !documents::metadata(&read(temp.path(), &OWN_COPY)?, &AtomicBool::new(false))?
+                .is_empty()
         {
-            return Err("Metadata still detected");
+            return Err(Error::MetadataStillDetected);
         }
-        let remaining = ocr::scan(&check, &AtomicBool::new(false))?;
+        let remaining = ocr::scan(&check, limits, &AtomicBool::new(false))?;
         self.verify_absence(ids, &remaining)?;
         self.current()?;
         let copy = format!(
@@ -78,7 +84,7 @@ impl Entry {
                 .trim_start_matches(".veil-")
         );
         temp.persist_noclobber(dir.join(&copy))
-            .map_err(|_| "Cannot publish copy")?;
+            .map_err(|_| Error::PublishFailed)?;
         Ok(Receipt {
             copy,
             regions: areas.len(),
@@ -105,19 +111,19 @@ impl Entry {
                 hit.identifier().unwrap_or_else(|| hit.value.to_lowercase()),
             ))
         }) {
-            return Err("Selected value still detected. Review repeated occurrences.");
+            return Err(Error::SelectedValueStillDetected);
         }
         Ok(())
     }
     fn export_text(&self, ids: &[usize], dir: &Path) -> Result<Receipt> {
-        let mut out = String::from_utf8(self.current()?).map_err(|_| "Encoding error")?;
+        let mut out = String::from_utf8(self.current()?).map_err(|_| Error::EncodingError)?;
         let mut spans = Vec::new();
         for &id in ids {
-            let hit = self.findings.get(id).ok_or("Invalid finding")?;
+            let hit = self.findings.get(id).ok_or(Error::InvalidFinding)?;
             spans.push(hit.start..hit.start + hit.value.len());
         }
         if spans.is_empty() {
-            return Err("Select findings");
+            return Err(Error::SelectFindings);
         }
         spans.sort_by_key(|s| s.start);
         // An assignment may contain another finding, e.g. an email.
@@ -136,17 +142,18 @@ impl Entry {
         let mut temp = tempfile::Builder::new()
             .prefix(".veil-")
             .tempfile_in(dir)
-            .map_err(|_| "Temporary storage unavailable")?;
+            .map_err(|_| Error::TempUnavailable)?;
         temp.write_all(out.as_bytes())
             .and_then(|_| temp.as_file().sync_all())
-            .map_err(|_| "Write failed")?;
-        let check = String::from_utf8(read(temp.path())?).map_err(|_| "Unable to reopen text")?;
+            .map_err(|_| Error::WriteFailed)?;
+        let check =
+            String::from_utf8(read(temp.path(), &OWN_COPY)?).map_err(|_| Error::ReopenFailed)?;
         if check != out
             || ids
                 .iter()
                 .any(|&id| check.contains(&self.findings[id].value))
         {
-            return Err("Selected text still present. Check repeated values.");
+            return Err(Error::SelectedTextStillPresent);
         }
         let ext = match self
             .path
@@ -160,8 +167,8 @@ impl Entry {
             _ => "txt",
         };
         structure(ext, &self.current()?, check.as_bytes())?;
-        let mut rescan = detect::find(&check);
-        gitleaks::extend(&check, &mut rescan, &AtomicBool::new(false))?;
+        let mut rescan = detect::find(&check, &self.limits);
+        gitleaks::extend(&check, &mut rescan, &self.limits, &AtomicBool::new(false))?;
         self.verify_absence(ids, &rescan)?;
         let remaining = rescan.len();
         self.current()?;
@@ -174,7 +181,7 @@ impl Entry {
                 .trim_start_matches(".veil-")
         );
         temp.persist_noclobber(dir.join(&copy))
-            .map_err(|_| "Cannot publish copy")?;
+            .map_err(|_| Error::PublishFailed)?;
         Ok(Receipt {
             copy,
             regions: ids.len(),
@@ -201,11 +208,10 @@ fn same_json_shape(a: &serde_json::Value, b: &serde_json::Value) -> bool {
 fn structure(ext: &str, before: &[u8], after: &[u8]) -> Result<()> {
     match ext {
         "json" => {
-            let parse = |bytes: &[u8]| {
-                serde_json::from_slice(bytes).map_err(|_| "Invalid JSON or non-string selection")
-            };
+            let parse =
+                |bytes: &[u8]| serde_json::from_slice(bytes).map_err(|_| Error::InvalidJson);
             if !same_json_shape(&parse(before)?, &parse(after)?) {
-                return Err("JSON keys or structure changed");
+                return Err(Error::JsonStructureChanged);
             }
         }
         "csv" => {
@@ -216,13 +222,13 @@ fn structure(ext: &str, before: &[u8], after: &[u8]) -> Result<()> {
                 let mut rows = 0;
                 let mut width = 0;
                 for row in r.records() {
-                    width = row.map_err(|_| "Invalid CSV")?.len();
+                    width = row.map_err(|_| Error::InvalidCsv)?.len();
                     rows += 1
                 }
                 Ok((rows, width))
             };
             if shape(before)? != shape(after)? {
-                return Err("CSV structure changed");
+                return Err(Error::CsvStructureChanged);
             }
         }
         _ => {}
