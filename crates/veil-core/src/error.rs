@@ -184,9 +184,9 @@ fn ceiling(field: &str) -> Option<u64> {
 
 /// Decimal size: whole GB or MB when the value divides evenly, else bytes.
 fn size(n: u64) -> String {
-    if n > 0 && n % 1_000_000_000 == 0 {
+    if n > 0 && n.is_multiple_of(1_000_000_000) {
         format!("{} GB", n / 1_000_000_000)
-    } else if n > 0 && n % 1_000_000 == 0 {
+    } else if n > 0 && n.is_multiple_of(1_000_000) {
         format!("{} MB", n / 1_000_000)
     } else {
         format!("{n} bytes")
