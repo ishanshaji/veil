@@ -1,7 +1,16 @@
 # VEIL
 **Know what you're sharing.** Inspect local files for personal information, hidden metadata and potential credentials. Review repeated identifiers across files and create checked copies.
 
-This is an Apache-2.0 development build. The Linux desktop and CLI share one Rust engine. A clean scan cannot establish safety. Use synthetic data while evaluating this build.
+> [!WARNING]
+> **Status: early development (0.1.0). Not ready for real data.**
+> - There are no releases or installers. You build from source, and only Linux x86-64 has been tested.
+> - A scan with no findings does not mean a file is safe to share. Detection is incomplete, and PDF, Office and ZIP support is read-only and partial.
+> - Parsers run without a sandbox. Do not open untrusted files.
+> - Test with the synthetic files in `tests/fixtures`. Check any exported copy yourself before sharing it.
+>
+> See [limitations](docs/LIMITATIONS.md) and [open milestones](PROGRESS.md).
+
+VEIL is licensed under Apache-2.0. The Linux desktop and CLI share one Rust engine.
 
 ![VEIL reviewing a synthetic email in a screenshot](docs/review.png)
 ![VEIL showing the covered email and verification receipt](docs/verified.png)
@@ -55,4 +64,4 @@ PNG, JPEG and WebP support OCR and PNG export. Plain UTF-8 text supports replace
 ## Validation and contributions
 Run `cargo test --workspace --locked` after the frontend build and `npm test` in apps/desktop. [Testing](docs/TESTING.md) includes browser checks. In three development runs of a debug build, 5,000 synthetic text files took a median of 1.352 seconds. This development corpus repeats ten known templates. See [measurements](docs/BENCHMARKS.md) for the methodology.
 
-See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md) and the [Apache license](LICENSE). Thanks to the Tauri, React, Vite, TypeScript, Lucide, Cytoscape, Rust image, stdnum-rs, Gitleaks, regex, ZIP, quick-xml, Tesseract, ExifTool and Poppler projects. Inter and JetBrains Mono come from Fontsource. Distribution license review is open.
+See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md) and the [Apache license](LICENSE). Thanks to the Tauri, React, Vite, TypeScript, Lucide, Cytoscape, Rust image, stdnum-rs, Gitleaks, regex, ZIP, quick-xml, Tesseract, ExifTool and Poppler projects. Inter and JetBrains Mono come from Fontsource. See [third-party licenses](docs/THIRD_PARTY_LICENSES.md) for the dependency license review.

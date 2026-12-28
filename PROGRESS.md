@@ -34,4 +34,5 @@ Development snapshot 0.1.0. An unchecked item is required before calling its mil
 
 ## 8 · Release
 - [x] Setup and limitation docs, synthetic mini demo in tests/fixtures, real Linux screenshots
-- [ ] Complete demo corpus, dependency audits, license review, helper bundling, installer builds, checksums, signing and validation on target OSes
+- [x] Linux dependency license review ([third-party licenses](docs/THIRD_PARTY_LICENSES.md))
+- [ ] Complete demo corpus, dependency audits, shipped license notices, Windows and macOS license review, helper bundling, installer builds, checksums, signing and validation on target OSes
