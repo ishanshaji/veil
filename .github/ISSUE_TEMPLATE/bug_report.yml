@@ -1,0 +1,66 @@
+name: Bug report
+description: Report incorrect behavior in the VEIL CLI or desktop app.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic files only. Do not attach or paste real personal data, secrets or private files.
+        Report security vulnerabilities privately: https://github.com/ishanshaji/veil/security/advisories/new
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The commit hash you built from (`git rev-parse --short HEAD`).
+      placeholder: "abc1234"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Distribution and version. Only Linux is tested.
+      placeholder: "Debian 13"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - CLI
+        - Desktop app
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use synthetic files only. Describe how to create them or attach a small fictional fixture.
+      placeholder: |
+        1. Create a text file containing a fictional email address
+        2. Run `veil scan ...`
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include error messages or output. Remove any real paths or values first.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I did not attach real personal data, secrets or private files
+          required: true
