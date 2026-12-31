@@ -3,7 +3,7 @@
 
 > [!WARNING]
 > **Status: early development (0.1.0). Not ready for real data.**
-> - There are no releases or installers. You build from source, and only Linux x86-64 has been tested.
+> - Releases are unsigned development builds for Linux x86-64 only. Nothing else has been tested.
 > - A scan with no findings does not mean a file is safe to share. Detection is incomplete, and PDF, Office and ZIP support is read-only and partial.
 > - Parsers run without a sandbox. Do not open untrusted files.
 > - Test with the synthetic files in `tests/fixtures`. Check any exported copy yourself before sharing it.
@@ -14,6 +14,16 @@ VEIL is licensed under Apache-2.0. The Linux desktop and CLI share one Rust engi
 
 ![VEIL reviewing a synthetic email in a screenshot](docs/review.png)
 ![VEIL showing the covered email and verification receipt](docs/verified.png)
+
+## Install on Linux
+Download from [Releases](https://github.com/ishanshaji/veil/releases). Check the files against `SHA256SUMS`, or verify the build provenance with `gh attestation verify <file> --repo ishanshaji/veil`.
+
+```sh
+sudo apt install ./VEIL_0.1.0_amd64.deb   # desktop app; pulls in Tesseract, ExifTool and Poppler
+tar -xzf veil-0.1.0-linux-x86_64.tar.gz  # CLI
+```
+
+The AppImage runs on other distributions. Install Tesseract with English data, ExifTool and Poppler (`pdftotext`) yourself.
 
 ## Build on Linux
 Install stable Rust, Node 24 and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian 13 with a compiler and pkg-config installed, add the following packages. Tesseract, ExifTool and Poppler are separate system programs. Install them from trusted packages before going offline.

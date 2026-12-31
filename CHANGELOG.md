@@ -1,5 +1,7 @@
-# Unreleased · 0.1.0 development
+# 0.1.0 · 2026-12-31 · development pre-release
 Introduces a shared Rust scanner, Linux Tauri review workflow, CLI, OCR and text redaction, cross-file matching, anonymous reports and synthetic evaluation. Review [limits](docs/LIMITATIONS.md) before use.
+
+Release files for Linux x86-64: a `.deb` and an AppImage of the desktop app, and the CLI as a `.tar.gz`. They are unsigned. Each release lists SHA-256 checksums and has a GitHub build provenance attestation.
 
 ## Foundation hardening
 * Job errors are typed, with a stable code, a class and a message. Messages contain no paths or file contents. Entries gain an `outcome` field with the state and code. The `status` text is unchanged.

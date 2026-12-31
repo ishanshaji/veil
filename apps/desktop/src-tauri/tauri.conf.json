@@ -27,5 +27,24 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'"
     }
   },
-  "bundle": { "active": true, "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.png"],
+    "category": "Utility",
+    "license": "Apache-2.0",
+    "publisher": "Ishan Shaji",
+    "homepage": "https://github.com/ishanshaji/veil",
+    "shortDescription": "Offline review of personal data, metadata and credentials in local files",
+    "longDescription": "VEIL inspects local files for personal information, hidden metadata and potential credentials, links identifiers repeated across files and exports verified redacted copies. Development build: not ready for real data.",
+    "linux": {
+      "deb": {
+        "depends": [
+          "tesseract-ocr",
+          "tesseract-ocr-eng",
+          "libimage-exiftool-perl",
+          "poppler-utils"
+        ]
+      }
+    }
+  }
 }

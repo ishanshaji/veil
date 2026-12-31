@@ -1,0 +1,70 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the GitHub Release
+      id-token: write # build provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches crate and app versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for v in \
+            "$(grep -m1 '^version' apps/cli/Cargo.toml | cut -d'"' -f2)" \
+            "$(grep -m1 '^version' apps/desktop/src-tauri/Cargo.toml | cut -d'"' -f2)" \
+            "$(grep -m1 '"version"' apps/desktop/src-tauri/tauri.conf.json | cut -d'"' -f4)"; do
+            if [ "$v" != "$tag" ]; then echo "Version $v does not match tag $tag"; exit 1; fi
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev tesseract-ocr-eng libimage-exiftool-perl poppler-utils
+      - run: npm ci && npm run build && npm test
+        working-directory: apps/desktop
+      - run: cargo test --workspace --locked
+      - name: Build CLI
+        run: cargo build --release --locked -p veil
+      - name: Build desktop bundles
+        run: npx tauri build --bundles deb,appimage
+        working-directory: apps/desktop
+      - name: Collect release files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist cli/veil-$version-linux-x86_64
+          cp target/release/veil LICENSE README.md docs/THIRD_PARTY_LICENSES.md cli/veil-$version-linux-x86_64/
+          tar -C cli -czf dist/veil-$version-linux-x86_64.tar.gz veil-$version-linux-x86_64
+          cp target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage dist/
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --prerelease --title "VEIL $GITHUB_REF_NAME (development build)" \
+            --notes "Development build. Not ready for real data: test with the synthetic files in tests/fixtures.
+
+          Linux x86-64 only. Files are unsigned. Verify them with SHA256SUMS and the build provenance:
+          \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`
+
+          - \`.deb\`: desktop app for Debian/Ubuntu; installs Tesseract, ExifTool and Poppler as dependencies.
+          - \`.AppImage\`: desktop app for other distributions; install tesseract-ocr-eng, exiftool and poppler-utils yourself.
+          - \`.tar.gz\`: the \`veil\` CLI.
+
+          See CHANGELOG.md for changes and docs/LIMITATIONS.md for known limits."
