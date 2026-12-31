@@ -213,7 +213,8 @@ proptest! {
             tree.apply(op);
         }
 
-        let (again, summary) = first.rescan(&no, |_| {}).unwrap();
+        let summary = first.rescan(&no, |_| {}).unwrap();
+        let again = first;
         let mut fresh = Session::scan(roots, case.limits, &no, |_| {}).unwrap();
         fresh.prioritize(policy).unwrap();
         prop_assert_eq!(

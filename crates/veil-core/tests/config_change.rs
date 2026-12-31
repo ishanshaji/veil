@@ -27,8 +27,9 @@ fn scan(root: &Path) -> Session {
     Session::scan(vec![root.to_path_buf()], ScanLimits::default(), &no, |_| {}).unwrap()
 }
 
-fn rescan(s: Session) -> (Session, RescanSummary) {
-    s.rescan(&AtomicBool::new(false), |_| {}).unwrap()
+fn rescan(mut s: Session) -> (Session, RescanSummary) {
+    let summary = s.rescan(&AtomicBool::new(false), |_| {}).unwrap();
+    (s, summary)
 }
 
 fn all_reinspected(n: usize) -> RescanSummary {

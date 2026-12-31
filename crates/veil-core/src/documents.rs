@@ -1,28 +1,34 @@
 use super::*;
+/// Tags queried by group, so creator data in XMP and IPTC is reported along
+/// with EXIF. Only tag names are kept, never values.
+const METADATA_TAGS: &[&str] = &[
+    "-GPS:all",
+    "-XMP-dc:all",
+    "-IPTC:all",
+    "-EXIF:Artist",
+    "-EXIF:UserComment",
+    "-EXIF:ImageDescription",
+    "-EXIF:XPAuthor",
+    "-EXIF:XPComment",
+    "-EXIF:OwnerName",
+    "-EXIF:CameraOwnerName",
+    "-EXIF:SerialNumber",
+    "-EXIF:LensSerialNumber",
+    "-EXIF:HostComputer",
+    "-EXIF:Software",
+    "-EXIF:DateTimeOriginal",
+    "-EXIF:Make",
+    "-EXIF:Model",
+    "-ThumbnailImage",
+    "-Copyright",
+    "-Comment",
+    "-Author",
+];
 pub fn metadata(bytes: &[u8], stop: &AtomicBool) -> Result<Vec<String>> {
-    let output = ocr::run(
-        "exiftool",
-        &[
-            "-config",
-            "",
-            "-j",
-            "-GPSLatitude",
-            "-GPSLongitude",
-            "-Artist",
-            "-Author",
-            "-Comment",
-            "-Software",
-            "-DateTimeOriginal",
-            "-SerialNumber",
-            "-Make",
-            "-Model",
-            "-ThumbnailImage",
-            "-Copyright",
-            "-",
-        ],
-        &mut &bytes[..],
-        stop,
-    )?;
+    let mut args = vec!["-config", "", "-j"];
+    args.extend_from_slice(METADATA_TAGS);
+    args.push("-");
+    let output = ocr::run("exiftool", &args, &mut &bytes[..], stop)?;
     let data: serde_json::Value =
         serde_json::from_str(&output).map_err(|_| Error::InvalidMetadata)?;
     Ok(data[0]
@@ -87,7 +93,7 @@ impl Entry {
                 continue;
             }
             let name = file.name().to_owned();
-            let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            let ext = extension(name.rsplit('/').next().unwrap_or(&name));
             if file.is_symlink() || file.size() > 16_000_000 {
                 self.members.push(format!("Skipped · {name}"));
                 continue;
@@ -109,15 +115,19 @@ impl Entry {
                 self.archive(&bytes, depth + 1, b, cancel)?;
                 continue;
             }
-            let text = match ext.as_str() {
-                "xml" => xml(&bytes)?,
-                "txt" | "md" | "csv" | "json" | "env" | "py" | "js" | "rs" => {
-                    String::from_utf8(bytes).map_err(|_| Error::InvalidArchiveText)?
-                }
-                _ => {
-                    self.members.push(format!("Unsupported · {name}"));
-                    continue;
-                }
+            let text = if ext == "xml" {
+                xml(&bytes)
+            } else if is_text(&name) {
+                String::from_utf8(bytes).map_err(|_| Error::InvalidArchiveText)
+            } else {
+                self.members.push(format!("Unsupported · {name}"));
+                continue;
+            };
+            // One unreadable member, such as Latin-1 text or XML with a DTD,
+            // does not stop the rest of the archive from being scanned.
+            let Ok(text) = text else {
+                self.members.push(format!("Skipped · {name}"));
+                continue;
             };
             let mut hits = detect::find(&text, &limits);
             for hit in &mut hits {

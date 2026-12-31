@@ -1,11 +1,33 @@
 use super::*;
+/// Runs a local parser with only the environment it needs, in a private
+/// empty working directory, so it cannot read or write files next to the
+/// scanned ones or pick up configuration from inherited variables.
 pub fn run(
     program: &str,
     args: &[&str],
     data: &mut dyn Read,
     cancel: &AtomicBool,
 ) -> Result<String> {
-    crate::process::run(std::process::Command::new(program).args(args), data, cancel)
+    let cwd = tempfile::tempdir().map_err(|_| Error::TempUnavailable)?;
+    let mut command = std::process::Command::new(program);
+    command.args(args).env_clear().current_dir(cwd.path());
+    for (key, value) in parser_env(|k| std::env::var_os(k)) {
+        command.env(key, value);
+    }
+    crate::process::run(&mut command, data, cancel)
+}
+/// Variables passed to local parsers, read through `var`: the program search
+/// path, the Windows system root and the Tesseract data location when set.
+fn parser_env(
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Vec<(&'static str, std::ffi::OsString)> {
+    let mut keys = vec!["PATH", "TESSDATA_PREFIX"];
+    if cfg!(windows) {
+        keys.push("SystemRoot");
+    }
+    keys.into_iter()
+        .filter_map(|k| var(k).map(|v| (k, v)))
+        .collect()
 }
 pub fn scan(img: &RgbaImage, limits: &ScanLimits, cancel: &AtomicBool) -> Result<Vec<Finding>> {
     let text = run(
@@ -114,6 +136,38 @@ fn parse_words(tsv: &str, width: u32, height: u32, limits: &ScanLimits) -> Resul
     }
     collect_line(&line, &words, &mut hits, limits)?;
     Ok(hits)
+}
+#[cfg(unix)]
+#[test]
+fn parsers_get_a_minimal_environment_and_private_cwd() {
+    let no = AtomicBool::new(false);
+    let env = run("env", &[], &mut std::io::empty(), &no).unwrap();
+    let mut keys: Vec<_> = env.lines().filter_map(|l| l.split('=').next()).collect();
+    keys.sort();
+    let mut expected = vec!["OMP_THREAD_LIMIT", "PATH"];
+    if std::env::var_os("TESSDATA_PREFIX").is_some() {
+        expected.push("TESSDATA_PREFIX");
+    }
+    assert_eq!(keys, expected, "{env}");
+    let cwd = run("pwd", &[], &mut std::io::empty(), &no).unwrap();
+    let cwd = Path::new(cwd.trim());
+    assert_ne!(cwd, std::env::current_dir().unwrap());
+    assert!(cwd.starts_with(std::env::temp_dir()), "{cwd:?}");
+    // Removed once the parser has finished.
+    assert!(!cwd.exists());
+}
+#[test]
+fn parser_env_passes_only_known_variables() {
+    let env = parser_env(|k| Some(format!("value of {k}").into()));
+    let keys: Vec<_> = env.iter().map(|(k, _)| *k).collect();
+    if cfg!(windows) {
+        assert_eq!(keys, ["PATH", "TESSDATA_PREFIX", "SystemRoot"]);
+    } else {
+        assert_eq!(keys, ["PATH", "TESSDATA_PREFIX"]);
+    }
+    assert!(parser_env(|k| (k == "PATH").then(|| "/bin".into()))
+        .iter()
+        .all(|(k, v)| *k == "PATH" && v == "/bin"));
 }
 #[test]
 fn words_share_box_only_across_matching_span() {

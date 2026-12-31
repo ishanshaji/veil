@@ -121,3 +121,177 @@ fn screenshot_card_grouped_words() {
     assert_eq!(copy.get_pixel(500, 90).0, [0, 0, 0, 255]);
     assert_eq!(fs::read(path).unwrap(), before);
 }
+
+/// `(category, confidence, value)` of each finding in the first file.
+fn found(text: &str) -> Vec<(&'static str, &'static str, String)> {
+    let (_dir, s) = scan(&[text]);
+    s.files[0]
+        .findings
+        .iter()
+        .map(|f| (f.category, f.confidence, f.value().to_string()))
+        .collect()
+}
+fn values(text: &str, category: &str) -> Vec<String> {
+    found(text)
+        .into_iter()
+        .filter(|f| f.0 == category)
+        .map(|f| f.2)
+        .collect()
+}
+
+#[test]
+fn labels_in_json_and_quoted_yaml() {
+    let json = r#"{"username": "alice", "dob": "1990-01-01", "name": "Jane Doe", "home address": "12 Main St"}"#;
+    let rows: Vec<_> = found(json).into_iter().map(|f| (f.0, f.2)).collect();
+    let row = |c, v: &str| (c, v.to_string());
+    assert_eq!(
+        rows,
+        [
+            row("Username", "alice"),
+            row("Birth date", "1990-01-01"),
+            row("Name", "Jane Doe"),
+            row("Address", "12 Main St"),
+        ]
+    );
+    let yaml = "name: 'Jane Doe'\n\
+        home address: 'O\"Neil House, 4 Elm Rd'\n\
+        street address: \"12 Main St, Springfield\", next\n\
+        mailing address: 7 O'Connell St\n\
+        'bank account': '12345678'\n\
+        \"gps\": \"12.5, 77.25\"\n\
+        \"student_id\": \"S-1234\"\n\
+        'employee id': 'E-998'\n\
+        'date of birth': '01/02/1990'\n";
+    let rows: Vec<_> = found(yaml).into_iter().map(|f| (f.0, f.2)).collect();
+    assert_eq!(
+        rows,
+        [
+            row("Name", "Jane Doe"),
+            row("Address", "O\"Neil House, 4 Elm Rd"),
+            row("Address", "12 Main St, Springfield"),
+            row("Address", "7 O'Connell St"),
+            row("Bank account", "12345678"),
+            row("GPS", "12.5, 77.25"),
+            row("Student ID", "S-1234"),
+            row("Employee ID", "E-998"),
+            row("Birth date", "01/02/1990"),
+        ]
+    );
+}
+
+#[test]
+fn credential_key_names() {
+    let keys = [
+        "SECRET_KEY",
+        "secretKey",
+        "aws_secret_access_key",
+        "DB_PASS",
+        "MYSQL_PWD",
+        "passphrase",
+        "PRIVATE_KEY",
+        "passwd",
+    ];
+    for key in keys {
+        let text = format!("{key}=s3cr3t-value-1");
+        assert_eq!(
+            found(&text),
+            [("Credential", "high", "s3cr3t-value-1".to_string())],
+            "{key}"
+        );
+    }
+    let text =
+        "passport: X1234567\ncompass: north-east\nPWD=/home/alice\nOLDPWD=/tmp\nbypass=enabled1\n";
+    assert!(values(text, "Credential").is_empty());
+}
+
+#[test]
+fn private_key_blocks() {
+    let body = "\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\n";
+    for kind in [
+        "ENCRYPTED PRIVATE KEY",
+        "DSA PRIVATE KEY",
+        "PGP PRIVATE KEY BLOCK",
+        "RSA PRIVATE KEY",
+    ] {
+        let block = format!("-----BEGIN {kind}-----{body}-----END {kind}-----");
+        let text = format!("key follows\n{block}\ndone\n");
+        assert_eq!(values(&text, "Credential"), [block], "{kind}");
+    }
+    let open = "-----BEGIN PGP PRIVATE KEY BLOCK-----\nabc\n";
+    assert!(values(open, "Credential").is_empty());
+}
+
+#[test]
+fn provider_tokens() {
+    let alnum = |n: usize| "aB3xZ9".chars().cycle().take(n).collect::<String>();
+    let tokens = [
+        format!("ghp_{}", alnum(36)),
+        format!("gho_{}", alnum(36)),
+        format!("ghs_{}", alnum(36)),
+        format!("github_pat_{}_{}", alnum(22), alnum(59)),
+        format!("xoxb-1234567890-{}", alnum(24)),
+        format!("sk_live_{}", alnum(24)),
+        format!("rk_live_{}", alnum(40)),
+        format!("AIza{}-_", alnum(33)),
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlLXg".to_string(),
+    ];
+    for token in &tokens {
+        let text = format!("config {token}\n");
+        assert_eq!(
+            found(&text),
+            [("Credential", "high", token.clone())],
+            "{token}"
+        );
+    }
+    let near = [
+        format!("ghp_{}", alnum(35)),
+        format!("ghp_{}", alnum(37)),
+        format!("xghp_{}", alnum(36)),
+        format!("sk_test_{}", alnum(24)),
+        "xoxb-short".to_string(),
+        "eyJhbGci.eyJzdWIi.sig".to_string(),
+    ];
+    for text in &near {
+        assert!(values(text, "Credential").is_empty(), "{text}");
+    }
+}
+
+#[test]
+fn ipv6_versus_code_paths() {
+    let code = "use std::fs;\nlet x = Self::default();\nuse crate::detect;\n\
+        std::vector<int> v; boost::asio::ip; a::b::cafe; Foo::bad\n";
+    assert!(values(code, "IP").is_empty(), "{:?}", found(code));
+    let text = "server 2001:db8::1\nlocalhost ::1 or [::1]:8080\n\
+        link fe80::1ff:fe23:4567:890a%eth0\nfull 2001:db8:0:0:0:0:2:1\nv4 IP:192.0.2.7\n";
+    assert_eq!(
+        values(text, "IP"),
+        [
+            "2001:db8::1",
+            "::1",
+            "::1",
+            "fe80::1ff:fe23:4567:890a",
+            "2001:db8:0:0:0:0:2:1",
+            "192.0.2.7"
+        ]
+    );
+}
+
+#[test]
+fn dollar_values_versus_variable_references() {
+    let bcrypt = "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
+    let text = format!("password=$3cr3tP@ss\npasswd='{bcrypt}'\n");
+    assert_eq!(values(&text, "Credential"), ["$3cr3tP@ss", bcrypt]);
+    let refs = "password=$DB_PASSWORD\npassword=${DB_PASSWORD}\n\
+        password=\"${DB_PASSWORD:-x}\"\npassword=\"$(cat /run/secrets/db)\"\n\
+        password=$1\npassword=$env:DB_PASS\ntoken=<your-token>\napi_key=\"<API KEY>\"\n";
+    assert!(values(refs, "Credential").is_empty(), "{:?}", found(refs));
+}
+
+#[test]
+fn numbers_next_to_non_ascii_letters() {
+    // ASCII word boundaries treat a CJK letter as a separator.
+    assert_eq!(
+        values("卡号4111111111111111。", "Payment card"),
+        ["4111111111111111"]
+    );
+}

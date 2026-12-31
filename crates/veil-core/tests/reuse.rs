@@ -27,7 +27,8 @@ enum Kind {
     Copy(usize),
     /// A `.txt` file with invalid UTF-8: fails with an unsupported class.
     NotUtf8,
-    /// A file type Veil doesn't inspect: fails with `Unsupported`.
+    /// A file type Veil doesn't inspect: fails with `Unsupported`. The NUL makes
+    /// it binary, since unknown files that look like text are scanned as text.
     Binary,
 }
 
@@ -62,7 +63,7 @@ fn bytes(kind: &Kind, previous: &[(Vec<u8>, &'static str)]) -> (Vec<u8>, &'stati
         Kind::Copy(j) if !previous.is_empty() => previous[j % previous.len()].clone(),
         Kind::Copy(_) => (b"note empty\n".to_vec(), "txt"),
         Kind::NotUtf8 => (b"note \xc3\x28 broken \xfe\n".to_vec(), "txt"),
-        Kind::Binary => (b"note binary blob\n".to_vec(), "bin"),
+        Kind::Binary => (b"note \0binary blob\n".to_vec(), "bin"),
     }
 }
 
@@ -89,7 +90,8 @@ proptest! {
         let original = serde_json::to_value(&first).unwrap();
 
         let before = INSPECTIONS.load(Ordering::SeqCst);
-        let (again, summary) = first.rescan(&no, |_| {}).unwrap();
+        let mut again = first;
+        let summary = again.rescan(&no, |_| {}).unwrap();
         let after = INSPECTIONS.load(Ordering::SeqCst);
 
         prop_assert_eq!(after, before, "rescan inspected {} files", after - before);

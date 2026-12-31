@@ -82,7 +82,8 @@ pub struct Entry {
     #[serde(skip)]
     limits: ScanLimits,
 }
-/// Opens a regular file after the type and `max_file_size` checks.
+/// Opens a regular file after the type and `max_file_size` checks. The checks
+/// are repeated on the opened file, since the path may be replaced in between.
 fn open_checked(path: &Path, limits: &ScanLimits) -> Result<File> {
     let meta = path.symlink_metadata().map_err(|_| Error::Unavailable)?;
     if !meta.is_file() {
@@ -93,7 +94,33 @@ fn open_checked(path: &Path, limits: &ScanLimits) -> Result<File> {
             limit: limits.max_file_size,
         });
     }
-    File::open(path).map_err(|_| Error::ReadFailed)
+    let file = File::open(path).map_err(|_| Error::ReadFailed)?;
+    check_opened(&meta, &file, limits)?;
+    Ok(file)
+}
+/// Checks that `file` is still the regular file described by `before`, the
+/// metadata of its path, and is within `max_file_size`.
+fn check_opened(before: &std::fs::Metadata, file: &File, limits: &ScanLimits) -> Result<()> {
+    let meta = file.metadata().map_err(|_| Error::ReadFailed)?;
+    if !meta.is_file() || !same_file(before, &meta) {
+        // The path became a link or special file after it was checked.
+        return Err(Error::SkippedSpecialFile);
+    }
+    if meta.len() > limits.max_file_size {
+        return Err(Error::FileTooLarge {
+            limit: limits.max_file_size,
+        });
+    }
+    Ok(())
+}
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    (a.dev(), a.ino()) == (b.dev(), b.ino())
+}
+#[cfg(not(unix))]
+fn same_file(_: &std::fs::Metadata, _: &std::fs::Metadata) -> bool {
+    true
 }
 fn read(path: &Path, limits: &ScanLimits) -> Result<Vec<u8>> {
     let max = limits.max_file_size;
@@ -137,11 +164,42 @@ pub fn hash_reader(reader: &mut dyn Read, chunk: usize) -> Result<[u8; 32]> {
     hash_into(&mut hasher, reader, chunk)?;
     Ok(hasher.finalize().into())
 }
-/// Files scanned as plain text, by name or extension.
-fn is_text(name: &str, ext: &str) -> bool {
-    name == ".env"
+/// Extensionless file names that usually hold credentials or configuration.
+const TEXT_NAMES: &[&str] = &[
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "credentials",
+    ".npmrc",
+    ".netrc",
+    "_netrc",
+    ".pgpass",
+    ".pypirc",
+    ".git-credentials",
+    ".gitconfig",
+    ".htpasswd",
+    "dockerfile",
+    "makefile",
+];
+/// Lowercase extension of a file name: the text after its last dot, unless
+/// the dot is the first character (`.npmrc` has none, like `Path::extension`).
+fn extension(name: &str) -> String {
+    match name.rfind('.') {
+        Some(i) if i > 0 => name[i + 1..].to_ascii_lowercase(),
+        _ => String::new(),
+    }
+}
+/// Files scanned as plain text by name or extension, whatever their content.
+/// `name` may be a path inside an archive; only its last component is used.
+/// Shared by files on disk and archive members.
+pub(crate) fn is_text(name: &str) -> bool {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let base = base.to_ascii_lowercase();
+    base.starts_with(".env")
+        || TEXT_NAMES.contains(&base.as_str())
         || matches!(
-            ext,
+            extension(&base).as_str(),
             "env"
                 | "txt"
                 | "md"
@@ -160,7 +218,36 @@ fn is_text(name: &str, ext: &str) -> bool {
                 | "yaml"
                 | "yml"
                 | "sh"
+                | "ini"
+                | "cfg"
+                | "conf"
+                | "properties"
+                | "xml"
+                | "html"
+                | "htm"
+                | "log"
+                | "sql"
+                | "tf"
+                | "tfvars"
+                | "pem"
+                | "key"
         )
+}
+/// Whether `first`, the first chunk of a file of another type, looks like
+/// text: non-empty valid UTF-8 without NUL or other control characters
+/// except tab, line breaks, form feed and escape. When `full` is set more
+/// bytes follow, so a multi-byte character split at the end is allowed.
+fn looks_like_text(first: &[u8], full: bool) -> bool {
+    let utf8 = match std::str::from_utf8(first) {
+        Ok(_) => true,
+        // `error_len` is `None` only for an incomplete character at the end.
+        Err(e) => full && e.error_len().is_none(),
+    };
+    !first.is_empty()
+        && utf8
+        && first
+            .iter()
+            .all(|&b| b >= 0x20 || matches!(b, b'\t' | b'\n' | b'\r' | 0x0c | 0x1b))
 }
 fn decode(data: &[u8], limits: &ScanLimits) -> Result<RgbaImage> {
     let mut d = ImageReader::new(Cursor::new(data))
@@ -230,8 +317,8 @@ impl Entry {
             }
             return Ok(());
         }
-        if is_text(&self.name, &ext) {
-            return self.stream_text(first, &mut reader, file, &ext, cancel);
+        if is_text(&self.name) || looks_like_text(&first, first.len() == CHUNK) {
+            return self.stream_text(first, &mut reader, file, &ext, gitleaks::command(), cancel);
         }
         let mut hasher = Sha256::new();
         hasher.update(&first);
@@ -260,16 +347,18 @@ impl Entry {
             .to_string_lossy()
             .to_ascii_lowercase()
     }
+    /// Streams a text file through the scanner, the hasher and, when
+    /// `gitleaks` is a command, a temporary copy passed directly as its stdin.
     fn stream_text(
         &mut self,
         first: Vec<u8>,
         reader: &mut dyn Read,
         file: &File,
         ext: &str,
+        gitleaks: Result<Option<std::process::Command>>,
         cancel: &AtomicBool,
     ) -> Result<()> {
         let limits = self.limits;
-        let gitleaks = gitleaks::command();
         // The copy Gitleaks reads, so it sees exactly the scanned bytes.
         let mut copy = match gitleaks {
             Ok(Some(_)) => Some(tempfile::tempfile().map_err(|_| Error::TempUnavailable)),
@@ -330,10 +419,9 @@ impl Entry {
             Err(e) => Err(e),
             Ok(Some(cmd)) => copy.unwrap().and_then(|copy| {
                 let read_back = |r: std::ops::Range<usize>| segment(file, &copy, r);
-                (&copy).rewind().map_err(|_| Error::TempWriteFailed)?;
                 gitleaks::extend(
                     cmd,
-                    &mut &copy,
+                    &copy,
                     &lines,
                     &read_back,
                     &mut self.findings,
@@ -344,6 +432,8 @@ impl Entry {
         };
         match extended {
             Ok(()) => {}
+            // Cancelled like a cancelled read, not a Gitleaks failure.
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(Error::SourceChanged) => {
                 self.findings.clear();
                 self.status = Status::Failed(Error::SourceChanged);
@@ -381,7 +471,15 @@ impl Entry {
                 cancel,
             )?;
             self.findings = detect::find(&text, &limits);
-            self.status = Status::Partial(Partial::PdfTextLayer);
+            // Like text files: at most one finding past the limit is kept,
+            // and reaching it is reported instead of the PDF coverage note.
+            let max = limits.max_findings;
+            self.findings.truncate(max + 1);
+            self.status = Status::Partial(if self.findings.len() > max {
+                Partial::FindingLimit { limit: max }
+            } else {
+                Partial::PdfTextLayer
+            });
             return Ok(());
         }
         let format = image::guess_format(data).map_err(|_| Error::Unsupported)?;
@@ -588,6 +686,60 @@ mod tests {
         let changed = write("changed.txt", "line one\nsecret 2\n");
         assert_eq!(segment(&changed, &copy, 9..20), Err(Error::SourceChanged));
         assert_eq!(segment(&changed, &copy, 0..9).unwrap(), "line one\n");
+    }
+    #[test]
+    fn opened_file_is_checked_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let small = dir.path().join("small.txt");
+        let other = dir.path().join("other.txt");
+        std::fs::write(&small, "abc").unwrap();
+        std::fs::write(&other, "abc").unwrap();
+        let limits = ScanLimits::default();
+        let meta = small.symlink_metadata().unwrap();
+        assert!(check_opened(&meta, &File::open(&small).unwrap(), &limits).is_ok());
+        // The file grew past the limit after its path was checked.
+        let tight = ScanLimits {
+            max_file_size: 3,
+            ..limits
+        };
+        let file = open_checked(&small, &tight).unwrap();
+        std::fs::write(&small, "abcd").unwrap();
+        assert_eq!(
+            check_opened(&meta, &file, &tight),
+            Err(Error::FileTooLarge { limit: 3 })
+        );
+        // The path was replaced by another file after it was checked.
+        #[cfg(unix)]
+        assert_eq!(
+            check_opened(&meta, &File::open(&other).unwrap(), &limits),
+            Err(Error::SkippedSpecialFile)
+        );
+    }
+    #[test]
+    fn cancel_during_gitleaks_is_cancelled() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("short.txt");
+        std::fs::write(&path, "one chunk only\n").unwrap();
+        let file = File::open(&path).unwrap();
+        let mut entry = Entry {
+            name: "short.txt".into(),
+            path,
+            limits: ScanLimits::default(),
+            ..Default::default()
+        };
+        let mut first = Vec::new();
+        next_chunk(&mut &file, &mut first, CHUNK).unwrap();
+        // Any command: it is killed as soon as it starts.
+        let cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        let result = entry.stream_text(
+            first,
+            &mut &file,
+            &file,
+            "txt",
+            Ok(Some(cmd)),
+            &AtomicBool::new(true),
+        );
+        assert_eq!(result, Err(Error::Cancelled));
     }
     #[test]
     fn screenshot() {

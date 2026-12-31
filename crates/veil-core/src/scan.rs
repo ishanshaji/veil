@@ -85,15 +85,16 @@ fn rehash(file: &File, max: u64) -> Option<(u64, [u8; 32])> {
 
 /// Walks `roots` and builds a session. An entry of `previous` with the same
 /// path is reused when `reuse` is set and its fingerprint still matches.
+/// Cannot fail: file problems are recorded per entry and stop conditions in
+/// `stopped`. Callers apply a policy afterwards with `prioritize`.
 fn walk(
     roots: Vec<PathBuf>,
     config: ScanConfig,
     reuse: bool,
-    policy: &str,
     mut previous: HashMap<PathBuf, VecDeque<Entry>>,
     cancel: &AtomicBool,
     progress: impl Fn(usize),
-) -> Result<(Session, RescanSummary)> {
+) -> (Session, RescanSummary) {
     let limits = config.limits;
     let mut s = Session {
         limits,
@@ -223,8 +224,7 @@ fn walk(
         }
     }
     s.correlate();
-    s.prioritize(policy)?;
-    Ok((s, summary))
+    (s, summary)
 }
 
 impl Session {
@@ -237,49 +237,48 @@ impl Session {
     ) -> Result<Self> {
         limits.validate()?;
         let config = ScanConfig::current(limits);
-        let (s, _) = walk(
-            paths,
-            config,
-            false,
-            "general",
-            HashMap::new(),
-            cancel,
-            progress,
-        )?;
+        let (mut s, _) = walk(paths, config, false, HashMap::new(), cancel, progress);
+        s.prioritize("general")?;
         Ok(s)
     }
-    /// Scans the same roots again with the same limits and policy. Files whose
-    /// size, modification time and SHA-256 are unchanged keep their results.
-    /// Every file is inspected again when the limits or Gitleaks changed.
+    /// Scans the same roots again with the same limits and policy and
+    /// replaces `self` with the result. Files whose size, modification time
+    /// and SHA-256 are unchanged keep their results. Every file is inspected
+    /// again when the limits or Gitleaks changed.
+    ///
+    /// Everything that can fail (roots, limits, policy) is checked before any
+    /// entry is taken, so on `Err` the session is left unchanged.
     pub fn rescan(
-        self,
+        &mut self,
         cancel: &AtomicBool,
         progress: impl Fn(usize),
-    ) -> Result<(Session, RescanSummary)> {
-        self.limits.validate()?;
+    ) -> Result<RescanSummary> {
         if self.roots.is_empty() {
             return Err(Error::NothingToRescan);
         }
-        let config = ScanConfig::current(self.limits);
-        let reuse = self.config.as_ref() == Some(&config);
+        self.limits.validate()?;
         let policy = if self.policy.is_empty() {
             "general".to_string()
         } else {
-            self.policy
+            self.policy.clone()
         };
+        if !policies().contains_key(&policy) {
+            return Err(Error::UnknownPolicy);
+        }
+        let config = ScanConfig::current(self.limits);
+        let reuse = self.config.as_ref() == Some(&config);
+        let old = std::mem::take(self);
         let mut previous: HashMap<PathBuf, VecDeque<Entry>> = HashMap::new();
-        for f in self.files {
+        for f in old.files {
             if !f.path.as_os_str().is_empty() {
                 previous.entry(f.path.clone()).or_default().push_back(f);
             }
         }
-        walk(
-            self.roots, config, reuse, &policy, previous, cancel, progress,
-        )
-    }
-    /// Whether the session holds scanned roots, so `rescan` has something to do.
-    pub fn can_rescan(&self) -> bool {
-        !self.roots.is_empty()
+        let (mut next, summary) = walk(old.roots, config, reuse, previous, cancel, progress);
+        next.prioritize(&policy)
+            .expect("policy was checked before the walk");
+        *self = next;
+        Ok(summary)
     }
     /// Replaces the limits used by the next rescan. Invalid limits are
     /// rejected and the current limits are kept.
@@ -303,8 +302,6 @@ mod tests {
         let no = AtomicBool::new(false);
         let roots = vec![dir.path().to_path_buf()];
         let first = Session::scan(roots.clone(), ScanLimits::default(), &no, |_| {}).unwrap();
-        assert!(first.can_rescan());
-        assert!(!Session::default().can_rescan());
         assert!(matches!(
             Session::default().rescan(&no, |_| {}),
             Err(Error::NothingToRescan)
@@ -312,7 +309,8 @@ mod tests {
         write("b.txt", "now jane.doe@example.com is here too\n");
         std::fs::remove_file(dir.path().join("c.txt")).unwrap();
         write("d.txt", "contact jane.doe@example.com\n");
-        let (again, summary) = first.rescan(&no, |_| {}).unwrap();
+        let mut again = first;
+        let summary = again.rescan(&no, |_| {}).unwrap();
         let fresh = Session::scan(roots, ScanLimits::default(), &no, |_| {}).unwrap();
         assert_eq!(
             serde_json::to_value(&again).unwrap(),
@@ -360,9 +358,43 @@ mod tests {
         s.set_limits(small).unwrap();
         assert_eq!(s.limits, small);
         s.limits = bad;
+        let before = serde_json::to_value(&s).unwrap();
         assert!(matches!(
             s.rescan(&no, |_| {}),
             Err(Error::InvalidLimit { field: "maxFiles" })
         ));
+        assert_eq!(serde_json::to_value(&s).unwrap(), before);
+        assert_eq!(s.files.len(), 1);
+        assert_eq!(s.limits, bad);
+    }
+    #[test]
+    fn unknown_policy_leaves_session_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.txt"), "contact jane.doe@example.com\n").unwrap();
+        let no = AtomicBool::new(false);
+        let mut s = Session::scan(
+            vec![dir.path().to_path_buf()],
+            ScanLimits::default(),
+            &no,
+            |_| {},
+        )
+        .unwrap();
+        s.policy = "no-such-policy".into();
+        let before = serde_json::to_value(&s).unwrap();
+        assert!(matches!(s.rescan(&no, |_| {}), Err(Error::UnknownPolicy)));
+        assert_eq!(serde_json::to_value(&s).unwrap(), before);
+        assert_eq!(s.roots, vec![dir.path().to_path_buf()]);
+        assert_eq!(s.policy, "no-such-policy");
+        // The kept session is still usable: a valid policy rescans and reuses.
+        s.policy = "general".into();
+        let summary = s.rescan(&no, |_| {}).unwrap();
+        assert_eq!(
+            summary,
+            RescanSummary {
+                reused: 1,
+                ..RescanSummary::default()
+            }
+        );
+        assert_eq!(s.files.len(), 1);
     }
 }

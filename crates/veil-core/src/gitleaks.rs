@@ -90,10 +90,15 @@ pub fn extend_text(
     let Some(cmd) = command()? else {
         return Ok(());
     };
+    let mut input = tempfile::tempfile().map_err(|_| Error::TempUnavailable)?;
+    input
+        .write_all(text.as_bytes())
+        .and_then(|_| input.flush())
+        .map_err(|_| Error::TempWriteFailed)?;
     let segment = |r: Range<usize>| text.get(r).map(str::to_owned);
     extend(
         cmd,
-        &mut text.as_bytes(),
+        &input,
         &LineIndex::of(text),
         &|r| segment(r).ok_or(Error::InvalidGitleaksSpan),
         hits,
@@ -102,11 +107,12 @@ pub fn extend_text(
     )
 }
 
-/// Runs `cmd` over `input` and adds its results to `hits`. `lines` indexes the
-/// same text and `segment` reads a byte range of it back.
+/// Runs `cmd` over the whole of `input`, passed directly as its stdin, and
+/// adds its results to `hits`. `lines` indexes the same text and `segment`
+/// reads a byte range of it back.
 pub(crate) fn extend(
     mut cmd: Command,
-    input: &mut dyn Read,
+    input: &File,
     lines: &LineIndex,
     segment: &dyn Fn(Range<usize>) -> Result<String>,
     hits: &mut Vec<Finding>,
@@ -114,7 +120,7 @@ pub(crate) fn extend(
     cancel: &AtomicBool,
 ) -> Result<()> {
     let dir = tempfile::tempdir().map_err(|_| Error::GitleaksDirUnavailable)?;
-    let output = crate::process::run(
+    let output = crate::process::run_file(
         cmd.current_dir(dir.path()).args([
             "stdin",
             "--no-banner",

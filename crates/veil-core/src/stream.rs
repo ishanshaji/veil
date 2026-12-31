@@ -85,7 +85,7 @@ impl<'r> TextScanner<'r> {
     pub fn new(rules: &'r [Rule], max_match: usize, max_findings: usize) -> Self {
         let rank = rules
             .iter()
-            .map(|r| rules.iter().position(|q| q.0 == r.0).unwrap())
+            .map(|r| rules.iter().position(|q| q.category == r.category).unwrap())
             .collect();
         Self {
             rules,
@@ -198,28 +198,29 @@ impl<'r> TextScanner<'r> {
         // No match can start before `limit` without being found and accepted
         // now, so the next round may start there. Round down to a character.
         let floor = base + hay.floor_char_boundary(limit.saturating_sub(base));
-        for (r, Rule(cat, re, reason)) in self.rules.iter().enumerate() {
+        for (r, rule) in self.rules.iter().enumerate() {
             let mut at = self.resume[r] - base;
             while at <= hay.len() {
-                let Some(caps) = re.captures_at(hay, at) else {
+                let Some(hit) = rule.find_at(hay, at) else {
                     break;
                 };
-                let whole = caps.get(0).unwrap();
-                if !last && base + whole.start() + self.max_match + LOOKAHEAD > self.known_end {
+                let whole = hit.whole;
+                if !last && base + whole.start + self.max_match + LOOKAHEAD > self.known_end {
                     break;
                 }
                 at = if whole.is_empty() {
-                    match hay[whole.end()..].chars().next() {
-                        Some(c) => whole.end() + c.len_utf8(),
+                    match hay[whole.end..].chars().next() {
+                        Some(c) => whole.end + c.len_utf8(),
                         None => hay.len() + 1,
                     }
                 } else {
-                    whole.end()
+                    whole.end
                 };
-                let m = caps.iter().skip(1).flatten().next().unwrap_or(whole);
-                let v = m.as_str();
+                let m = hit.value;
+                let v = &hay[m.clone()];
                 let prefix =
-                    &self.buf[self.buf.ceil_char_boundary(m.start().saturating_sub(48))..m.start()];
+                    &self.buf[self.buf.ceil_char_boundary(m.start.saturating_sub(48))..m.start];
+                let (cat, reason) = (rule.category, rule.reason);
                 let Some(confidence) = classify(cat, v, prefix) else {
                     continue;
                 };
@@ -230,7 +231,7 @@ impl<'r> TextScanner<'r> {
                         severity: "medium",
                         confidence,
                         reason,
-                        masked: if *cat == "Email" {
+                        masked: if cat == "Email" {
                             "•••@•••"
                         } else {
                             "••••••"
@@ -239,7 +240,7 @@ impl<'r> TextScanner<'r> {
                         value: v.into(),
                         area: None,
                         member: None,
-                        start: base + m.start(),
+                        start: base + m.start,
                     },
                 );
             }
@@ -285,11 +286,16 @@ mod tests {
         let f = s.finish()?;
         Ok((rows(&f.list), f.truncated))
     }
-    /// The former whole-text implementation of `detect::find`, without a limit.
+    /// The former whole-text implementation of `detect::find`, without a limit,
+    /// using the reference patterns that the production rules are rewritten from.
     fn legacy(text: &str) -> Vec<Row> {
         let text = text.trim_end();
         let mut hits = Vec::new();
-        for Rule(cat, re, reason) in crate::detect::rules() {
+        for (rule, re) in crate::detect::rules()
+            .iter()
+            .zip(crate::detect::tests::reference())
+        {
+            let (cat, reason) = (rule.category, rule.reason);
             for caps in re.captures_iter(text) {
                 let m = caps
                     .iter()
