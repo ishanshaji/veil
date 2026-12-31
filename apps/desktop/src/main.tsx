@@ -1,4 +1,3 @@
-import { Exposure } from "./Map";
 import type { Link } from "./links";
 import { messageOf } from "./errors";
 import { Settings } from "./Settings";
@@ -9,7 +8,7 @@ import {
   toPreferences,
   type Preferences,
 } from "./limits";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -33,6 +32,10 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "./style.css";
+// Cytoscape is large; load the exposure map only when it is opened.
+const Exposure = lazy(() =>
+  import("./Map").then((m) => ({ default: m.Exposure })),
+);
 type Box = { x: number; y: number; w: number; h: number };
 type Finding = {
   member: number | null;
@@ -173,7 +176,9 @@ function App() {
         .then((v) => {
           if (live) show("data:image/png;base64," + v);
         })
-        .catch((e) => say(messageOf(e)));
+        .catch((e) => {
+          if (live) say(messageOf(e));
+        });
     return () => {
       live = false;
     };
@@ -209,8 +214,16 @@ function App() {
       }>("rescan");
       if (!r?.session) return;
       set(r.session);
-      // Plan ids refer to finding indexes, which may have changed.
-      choose(i < r.session.files.length ? i : 0);
+      // Plan ids refer to finding indexes, which may have changed. Keep the
+      // same file selected when it is still present; indexes shift when
+      // earlier files are removed or added.
+      const files = r.session.files,
+        name = file?.name;
+      const kept =
+        i < files.length && files[i].name === name
+          ? i
+          : files.findIndex((f) => f.name === name);
+      choose(kept >= 0 ? kept : 0);
       const m = r.summary;
       say(
         "Rescanned · " +
@@ -232,7 +245,8 @@ function App() {
   useEffect(() => {
     const events = [
       listen<number>("progress", (e) =>
-        wait("Scanned " + e.payload + " files"),
+        // A late event must not put the UI back into a busy state.
+        wait((b) => (b ? "Scanned " + e.payload + " files" : b)),
       ),
       listen("import-drop", () => scan("drop")),
     ];
@@ -367,7 +381,12 @@ function App() {
               {file && (
                 <button
                   onClick={async () => {
-                    await invoke("clear");
+                    try {
+                      await invoke("clear");
+                    } catch (e) {
+                      say(messageOf(e));
+                      return;
+                    }
                     set({ files: [] });
                     choose(0);
                   }}
@@ -428,12 +447,16 @@ function App() {
             </aside>
             <section>
               {map ? (
-                <Exposure
-                  links={s.links || []}
-                  file={i}
-                  ids={p.ids}
-                  open={choose}
-                />
+                <Suspense
+                  fallback={<div aria-busy="true">Loading exposure map…</div>}
+                >
+                  <Exposure
+                    links={s.links || []}
+                    file={i}
+                    ids={p.ids}
+                    open={choose}
+                  />
+                </Suspense>
               ) : file.image ? (
                 <>
                   <nav>

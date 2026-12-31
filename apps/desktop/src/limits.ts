@@ -73,3 +73,27 @@ export function loaded(v: unknown): {
     defaulted: o.defaulted === true,
   };
 }
+
+export function wholeNumberMessage(f: keyof Limits): string {
+  return (
+    "Enter a whole number between 1 and " + CEILING[f].toLocaleString("en-US")
+  );
+}
+
+/**
+ * Parses form text into limits. Returns the first field whose text is not a
+ * whole number; range checks are left to the Engine.
+ */
+export function parseLimits(
+  text: Record<keyof Limits, string>,
+): { limits: Limits } | { field: keyof Limits; message: string } {
+  const limits = { ...DEFAULTS };
+  for (const f of FIELDS) {
+    const t = text[f].trim();
+    const n = Number(t);
+    if (!/^[+-]?\d+$/.test(t) || !Number.isSafeInteger(n))
+      return { field: f, message: wholeNumberMessage(f) };
+    limits[f] = n;
+  }
+  return { limits };
+}

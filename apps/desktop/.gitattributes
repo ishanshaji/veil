@@ -1,0 +1,7 @@
+# Prettier expects LF; keep LF in Windows checkouts too (core.autocrlf).
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary

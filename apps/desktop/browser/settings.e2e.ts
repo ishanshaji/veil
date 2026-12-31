@@ -118,6 +118,32 @@ test("settings rejection keeps the dialog open; restore defaults resets fields",
   await expect(dialog.getByRole("alert")).toHaveCount(0);
 });
 
+test("non-integer limits are rejected without calling the backend", async ({
+  page,
+}) => {
+  await mock(page, { preferences_set: { echo: true } });
+  await page.goto("/");
+  await page.getByLabel("Settings").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Policy")).toBeFocused();
+  const maxFiles = dialog.locator('input[name="maxFiles"]');
+  for (const value of ["1.5", ""]) {
+    await maxFiles.fill(value);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Enter a whole number between 1 and 10,000",
+    );
+    await expect(maxFiles).toHaveAttribute("aria-invalid", "true");
+    await expect(maxFiles).toBeFocused();
+  }
+  await expect(dialog).toBeVisible();
+  expect(await calls(page, "preferences_set")).toEqual([]);
+  await maxFiles.fill("20");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await calls(page, "preferences_set")).toHaveLength(1);
+});
+
 test("rescan reports the reuse summary", async ({ page }) => {
   await mock(page, {
     scan: { ok: session },

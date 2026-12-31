@@ -7,6 +7,7 @@ import {
   FIELDS,
   LABELS,
   POLICIES,
+  parseLimits,
   toPreferences,
   type Limits,
   type Preferences,
@@ -21,16 +22,19 @@ export function Settings({
   onChange: (p: Preferences) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null),
+    first = useRef<HTMLSelectElement>(null);
   const [policy, setPolicy] = useState(preferences.policy),
     [limits, setLimits] = useState<Record<keyof Limits, string>>(
       text(preferences.limits),
     ),
     [error, setError] = useState(""),
+    [invalid, setInvalid] = useState<keyof Limits | null>(null),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
+    first.current?.focus();
     return () => d?.close();
   }, []);
   function text(l: Limits) {
@@ -40,13 +44,19 @@ export function Settings({
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const next: Preferences = {
-      version: 1,
-      policy,
-      limits: { ...DEFAULTS },
-    };
-    for (const f of FIELDS) next.limits[f] = Number(limits[f]);
+    const parsed = parseLimits(limits);
+    if ("field" in parsed) {
+      // Not a whole number: the Engine would only report a type error.
+      setInvalid(parsed.field);
+      setError(parsed.message);
+      ref.current
+        ?.querySelector<HTMLInputElement>(`input[name="${parsed.field}"]`)
+        ?.focus();
+      return;
+    }
+    const next: Preferences = { version: 1, policy, limits: parsed.limits };
     setBusy(true);
+    setInvalid(null);
     setError("");
     try {
       const r = await invoke<unknown>("preferences_set", {
@@ -62,6 +72,7 @@ export function Settings({
   }
   async function reset() {
     setBusy(true);
+    setInvalid(null);
     setError("");
     try {
       const p = toPreferences(await invoke<unknown>("preferences_reset"));
@@ -85,12 +96,16 @@ export function Settings({
         onClose();
       }}
     >
-      {/* The Engine validates limits; its message is shown in the alert. */}
+      {/* Whole numbers are checked here; the Engine checks ranges. */}
       <form noValidate onSubmit={save}>
         <h2 id="settings-title">Settings</h2>
         <label>
           Policy
-          <select value={policy} onChange={(e) => setPolicy(e.target.value)}>
+          <select
+            ref={first}
+            value={policy}
+            onChange={(e) => setPolicy(e.target.value)}
+          >
             {POLICIES.map((k) => (
               <option key={k} value={k}>
                 {k}
@@ -108,12 +123,18 @@ export function Settings({
               max={CEILING[f]}
               step={1}
               value={limits[f]}
+              aria-invalid={invalid === f || undefined}
+              aria-describedby={invalid === f ? "settings-error" : undefined}
               onChange={(e) => setLimits({ ...limits, [f]: e.target.value })}
             />
             <small>Maximum {CEILING[f].toLocaleString("en-US")}</small>
           </label>
         ))}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p id="settings-error" role="alert">
+            {error}
+          </p>
+        )}
         <nav>
           <button
             type="button"
@@ -121,6 +142,7 @@ export function Settings({
             onClick={() => {
               setLimits(text(DEFAULTS));
               setPolicy("general");
+              setInvalid(null);
               setError("");
             }}
           >
