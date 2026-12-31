@@ -27,7 +27,7 @@ cargo test --workspace --locked
 The first Playwright run needs `npx playwright install --with-deps chromium`. See [docs/TESTING.md](docs/TESTING.md) for details.
 
 ## Larger changes
-Larger changes are planned in `.kiro/specs/<name>/` as requirements, design and task documents. These are planning docs, not code. Open an issue or a draft spec before starting a large change so the approach can be agreed first.
+For larger changes, open an issue describing the approach before starting, so it can be agreed first.
 
 ## License
 VEIL is licensed under [Apache-2.0](LICENSE). By submitting a contribution, you agree it is licensed under Apache-2.0 as well (inbound = outbound, as in section 5 of the license). There is no CLA.
